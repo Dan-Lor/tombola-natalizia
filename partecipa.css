@@ -10,6 +10,8 @@
 .totale{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--bordo);padding-top:12px;margin-top:8px}
 .totale b,.grande{font:400 34px/1.1 Abril,Georgia,serif;color:var(--oro)}
 .avanti{min-height:56px;font-size:19px;box-shadow:0 5px 0 var(--oro-scuro)}
+#mio-saldo{font-weight:700;text-align:center;font-size:14px;margin:0}
+.totale.saldo{border-top:0;margin-top:0;padding-top:0}
 .errore:not(:empty){background:var(--casella);border-radius:12px;padding:10px}
 .premi li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--bordo);font-weight:700}
 .premi li span{overflow-wrap:anywhere}

@@ -24,7 +24,7 @@ export function Telefoni(ctx) {
 
   // Chi era al telefono resta in elenco come cartella di carta.
   function diCarta() {
-    for (const g of p.partecipanti) { delete g.telefono; delete g.carte; }
+    for (const g of p.partecipanti) { delete g.telefono; delete g.carte; delete g.mossa; }
   }
   if (!tel) diCarta();
 
@@ -42,6 +42,9 @@ export function Telefoni(ctx) {
       tema,
       modo: p.modo,
       massimo: p.massimo,
+      budget: p.budget,
+      riporto: p.riporto,
+      ...(p.modo === 'finti' && p.fase === 'fine' ? { classifica: G.classifica(p).map(({ id, nome, saldo, guadagno }) => ({ id, nome, saldo, guadagno })) } : {}),
       prezzo: p.prezzo,
       montepremi: G.montepremi(p),
       inPausa: inPausa || ferma,
@@ -53,7 +56,8 @@ export function Telefoni(ctx) {
   }
   const iscritti = () => [
     ...p.partecipanti.filter((g) => g.telefono).map((g) => ({ id: g.id, esito: 'accettata', nome: g.nome, cartelle: g.cartelle,
-      carte: g.carte?.length === g.cartelle ? g.carte : [] })),
+      carte: g.carte?.length === g.cartelle ? g.carte : [],
+      ...(p.modo === 'finti' ? { saldo: G.disponibile(p, g.id), applicata: g.mossa || 0 } : {}) })),
     ...tel.rifiutati.map((r) => ({ id: r.id, esito: 'rifiutata', nome: r.nome, cartelle: 0, carte: [] })),
   ];
 
@@ -134,6 +138,7 @@ export function Telefoni(ctx) {
       const prima = JSON.stringify(righe);
       righe = r;
       rinomina();
+      compre();
       if (JSON.stringify(righe) !== prima) disegna();
     } catch (err) {
       if (err.message === 'partita_non_trovata' && tel?.codice === codice) persa();
@@ -145,6 +150,22 @@ export function Telefoni(ctx) {
     canale = null;
     if (!tel || !window.supabase) return;
     canale = ascolta(tel.codice, { iscritti: leggi }, leggi);
+  }
+
+  // Le cartelle comprate con gli euro finti entrano senza conferma, ma solo prima di cominciare.
+  // Ogni richiesta si guarda una volta: se arriva tardi non costa niente.
+  function compre() {
+    let cambiati = false;
+    for (const r of righe) {
+      const g = p.partecipanti.find((x) => x.id === r.id && x.telefono);
+      if (!g || !r.mossa || r.mossa <= (g.mossa || 0)) continue;
+      if (p.modo === 'finti' && p.fase === 'preparazione' && !p.estratti.length && r.giro === p.giro) {
+        g.cartelle = Math.max(0, Math.min(r.compra, G.puoAvere(p, g.id)));
+      }
+      g.mossa = r.mossa;
+      cambiati = true;
+    }
+    if (cambiati) { ctx.cambiato(); disegna(); }
   }
 
   // Un nome nuovo chiesto dal telefono si applica una volta sola.
@@ -168,8 +189,25 @@ export function Telefoni(ctx) {
   }
   // Con le cartelle gratis c'è un massimo a testa.
   const quanteChiede = (r) => (p.modo === 'fissi' ? Math.min(r.richieste, p.massimo) : r.richieste);
+  // Gli euro finti che riceve chi entra: il budget di partenza, ritoccabile prima di accettare.
+  const doti = new Map();
+  const dote = (r) => doti.get(r.id) ?? p.budget;
+  function cambiaDote(r, d) {
+    doti.set(r.id, Math.min(5000, Math.max(0, dote(r) + d)));
+    disegna();
+  }
+  // Chi era di carta (per esempio dopo un collegamento scaduto) riprende il suo conto.
+  const stessaPersona = (r) => (p.modo === 'finti' ? p.partecipanti.find((g) => !g.telefono && g.ricevuti !== undefined && g.nome.toLowerCase() === r.nome.toLowerCase()) : null);
+  function riprende(r, g) {
+    for (const v of Object.values(p.vincite)) v.forEach((id, i) => { if (id === g.id) v[i] = r.id; });
+    Object.assign(g, { id: r.id, telefono: true, chiesto: r.chiesto, mossa: 0 });
+    ctx.cambiato();
+    disegna();
+  }
   function accetta(r) {
-    p.partecipanti.push({ id: r.id, nome: nomeLibero(r.nome), cartelle: quanteChiede(r), telefono: true, chiesto: r.chiesto });
+    const finti = p.modo === 'finti';
+    p.partecipanti.push({ id: r.id, nome: nomeLibero(r.nome), cartelle: finti ? 0 : quanteChiede(r), telefono: true, chiesto: r.chiesto });
+    if (finti) G.ricarica(p, r.id, dote(r));
     ctx.cambiato();
     disegna();
   }
@@ -189,7 +227,7 @@ export function Telefoni(ctx) {
 
   // Solo prima del primo numero. La richiesta vive sul server finché non si risponde.
   function cambiCartelle() {
-    if (!tel || p.fase !== 'preparazione' || p.estratti.length) return [];
+    if (!tel || p.modo === 'finti' || p.fase !== 'preparazione' || p.estratti.length) return [];
     return righe.flatMap((r) => {
       const g = p.partecipanti.find((x) => x.id === r.id && x.telefono);
       if (!g || r.esito !== 'accettata' || !r.chieste) return [];
@@ -238,6 +276,7 @@ export function Telefoni(ctx) {
         for (const v of Object.values(p.vincite)) v.forEach((id, i) => { if (id === g.id) v[i] = r.id; });
         g.id = r.id;
         g.telefono = true;
+        g.mossa = 0;
       }
       ultimoStato = ''; // anche senza modifiche: il telefono vecchio deve accorgersi subito
       ctx.cambiato();
@@ -272,9 +311,15 @@ export function Telefoni(ctx) {
     const attesa = inAttesa(), cambi = cambiCartelle();
     $('dt-attesa').replaceChildren(...attesa.map((r) => el('li', {},
       el('span', { class: 'chi' }, el('b', {}, r.nome),
-        el('small', {}, p.modo === 'fissi' ? quante(quanteChiede(r)) : `${quante(r.richieste)}, ${euro(r.richieste * p.prezzo)} da incassare`),
+        p.modo === 'finti' ? el('small', {}, `riceve ${euro(dote(r))} finti`)
+          : el('small', {}, p.modo === 'fissi' ? quante(quanteChiede(r)) : `${quante(r.richieste)}, ${euro(r.richieste * p.prezzo)} da incassare`),
         p.partecipanti.some((g) => g.nome.toLowerCase() === r.nome.toLowerCase())
           ? el('small', {}, `C'è già: entrerà come ${nomeLibero(r.nome)}`) : null),
+      p.modo === 'finti' ? el('span', { class: 'passi' },
+        el('button', { type: 'button', 'aria-label': `Meno euro finti a ${r.nome}`, onclick: () => cambiaDote(r, -50) }, '−'),
+        el('button', { type: 'button', 'aria-label': `Più euro finti a ${r.nome}`, onclick: () => cambiaDote(r, 50) }, '+')) : null,
+      !iniziata && stessaPersona(r) ? el('button', { type: 'button', class: 'secondario', onclick: () => riprende(r, stessaPersona(r)) },
+        `È la stessa persona: riprende ${euro(G.disponibile(p, stessaPersona(r).id))} finti`) : null,
       el('button', { type: 'button', class: 'secondario', 'aria-label': `No a ${r.nome}`, onclick: () => rifiuta(r) }, 'No'),
       iniziata ? el('small', { class: 'dopo' }, 'Entra nella prossima partita')
         : el('button', { type: 'button', class: 'primario', 'aria-label': `Accetta ${r.nome}`, onclick: () => accetta(r) }, 'Accetta'))),
@@ -289,7 +334,7 @@ export function Telefoni(ctx) {
     $('dt-nessuno').hidden = attesa.length + cambi.length > 0;
     $('dt-titolo-giocano').textContent = `Giocano in ${p.partecipanti.length}`;
     $('dt-giocano').replaceChildren(...p.partecipanti.map((g) => el('li', {},
-      el('span', { class: 'chi' }, el('b', {}, g.nome), el('small', {}, `${quante(g.cartelle)} ${g.telefono ? 'sul telefono' : 'di carta'}`)),
+      el('span', { class: 'chi' }, el('b', {}, g.nome), el('small', {}, `${quante(g.cartelle)} ${g.telefono ? 'sul telefono' : 'di carta'}${p.modo === 'finti' ? `, restano ${euro(G.disponibile(p, g.id))}` : ''}`)),
       g.telefono ? el('button', { type: 'button', class: 'secondario', 'aria-label': `QR personale di ${g.nome}`, onclick: () => qrPersonale(g) }, 'QR personale')
         : iniziata ? null : el('button', { type: 'button', class: 'secondario', 'aria-label': `Passa ${g.nome} al telefono`, onclick: () => qrPersonale(g) }, 'Passa al telefono'))));
     $('dt-avviso').textContent = avviso;

@@ -41,6 +41,25 @@
         <button type="button" id="massimo-piu" aria-label="Massimo di cartelle: una in più">+</button>
       </span>
     </div>
+    <div id="conti-finti" hidden>
+      <div class="riga">
+        <span>Budget di partenza<small>Uguale per tutti, lo riceve chi entra</small></span>
+        <span class="passi">
+          <button type="button" id="budget-meno" aria-label="Abbassa il budget di partenza">−</button>
+          <output id="budget"></output>
+          <button type="button" id="budget-piu" aria-label="Alza il budget di partenza">+</button>
+        </span>
+      </div>
+      <div class="riga">
+        <span>Una cartella costa<small id="nota-costo"></small></span>
+        <span class="passi">
+          <button type="button" id="costo-meno" aria-label="Abbassa il prezzo della cartella">−</button>
+          <output id="costo"></output>
+          <button type="button" id="costo-piu" aria-label="Alza il prezzo della cartella">+</button>
+        </span>
+      </div>
+      <p id="comprato"></p>
+    </div>
     <div class="riga" id="riga-prezzo">
       <label for="prezzo">Prezzo di una cartella</label>
       <span class="euro"><input id="prezzo" inputmode="decimal" autocomplete="off"> €</span>
@@ -55,7 +74,7 @@
     <button id="telefoni" class="secondario largo" type="button">Fai entrare con il telefono</button>
     <p id="avviso-telefoni" role="status"></p>
     <label class="riga interruttore">
-      <span>Gioca anche il cartellone<small>Vale come 6 cartelle di chi tiene il banco</small></span>
+      <span>Gioca anche il cartellone<small id="nota-banco">Vale come 6 cartelle di chi tiene il banco</small></span>
       <input type="checkbox" role="switch" id="cartellone-gioca">
     </label>
   </section>
@@ -118,6 +137,12 @@
   <h1>Buone feste!</h1>
   <p id="fine-sotto"></p>
   <ol id="classifica"></ol>
+  <section id="serata" hidden>
+    <h2>Classifica della serata</h2>
+    <p id="serata-sotto"></p>
+    <ol id="classifica-serata"></ol>
+    <button id="azzera" class="testo" type="button">Azzera e ricomincia</button>
+  </section>
   <div class="azioni">
     <button id="torna" class="secondario">Torna al cartellone</button>
     <button id="nuova" class="primario">Nuova partita</button>
@@ -134,6 +159,13 @@
     <button id="dp-chiudi" class="secondario">Chiudi</button>
     <button id="dp-ok" class="primario">Assegna</button>
   </div>
+</dialog>
+
+<dialog id="d-ricarica" aria-labelledby="dr-titolo">
+  <h2 id="dr-titolo"></h2>
+  <p>Euro finti da aggiungere.</p>
+  <div class="azioni" id="dr-quanti"></div>
+  <div class="azioni"><button id="dr-chiudi" class="secondario">Chiudi</button></div>
 </dialog>
 
 <dialog id="d-menu" aria-labelledby="dm-titolo">

@@ -24,7 +24,9 @@ Cartellone della tombola per chi conduce: cartelle, premi, estrazione casuale co
 
 In cima alla preparazione si sceglie il modo, prima del primo numero. **Montepremi**: le cartelle si pagano e i premi sono quote dell'incasso. **Premi fissi**: le cartelle sono gratis (con un massimo a testa dal telefono) e ogni premio è un importo o un oggetto scelto da chi conduce.
 
-Su un database già creato va applicato una volta `supabase/premi-fissi.sql`.
+**Euro finti**: ognuno riceve un budget virtuale quando entra, compra le cartelle dal telefono e le vincite si accreditano da sole; alla fine c'è la classifica della serata. I saldi stanno sul dispositivo di chi conduce.
+
+Su un database già creato vanno applicati una volta, in ordine, `supabase/cambia-nome.sql`, `supabase/premi-fissi.sql` e `supabase/euro-finti.sql`.
 
 ## Supabase e la pausa
 

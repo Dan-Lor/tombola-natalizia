@@ -145,6 +145,13 @@ section{background:var(--pannello);border-radius:20px;padding:20px}
 #lista-quote .cambia{display:block;min-height:32px;padding:0;background:none;font-size:14px;font-weight:400;color:var(--tenue);text-decoration:underline;text-underline-offset:3px}
 #lista-quote .posto{width:52px;flex:none}
 #da-preparare{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;border-top:1px solid var(--bordo);padding-top:12px;margin-top:4px}
+#conti-finti .passi output{width:72px}
+#comprato:not(:empty){color:var(--tenue);padding:6px 0}
+#partecipanti .ricarica{padding-inline:10px;flex:none}
+#serata{margin-top:16px;text-align:left}
+#serata-sotto{color:var(--tenue);margin:4px 0 8px}
+#classifica-serata li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--bordo);font-weight:700}
+#classifica-serata b{flex:none;font:400 24px/1 Abril,Georgia,serif;color:var(--oro)}
 #da-preparare strong{font:400 28px/1.2 Abril,Georgia,serif;color:var(--oro);overflow-wrap:anywhere}
 
 /* ---------- gioco ---------- */

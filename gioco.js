@@ -23,7 +23,7 @@ export function nuovaPartita() {
     versione: 1,
     giro: 1,
     fase: 'preparazione', // preparazione | gioco | fine
-    modo: 'quote', // quote = montepremi, fissi = premi decisi da chi conduce
+    modo: 'quote', // quote = montepremi, fissi = premi decisi da chi conduce, finti = euro finti
     prezzo: 20,
     passo: MONETA,
     partecipanti: [], // { id, nome, cartelle }
@@ -37,6 +37,10 @@ export function nuovaPartita() {
     },
     fissi: premiFissiIniziali(), // premio -> { importo } oppure { oggetto }
     massimo: 3, // cartelle a testa con i premi fissi, che sono gratis
+    budget: 500, // euro finti iniziali a testa, in centesimi
+    banco: { saldo: 0, ricevuti: 0 }, // conto in euro finti del cartellone, se gioca
+    riporto: 0, // premi in euro finti non assegnati nel giro prima
+    serata: 0, // partite in euro finti già chiuse
     estratti: [], // in ordine di uscita
     vincite: {}, // premio -> [id dei partecipanti]
   };
@@ -79,7 +83,7 @@ export function giocatori(p) {
 export const cartelle = (p) => giocatori(p).reduce((s, g) => s + g.cartelle, 0);
 export function montepremi(p) {
   if (p.modo === 'fissi') return premiAttivi(p).reduce((s, x) => s + (p.fissi[x.id].importo || 0), 0);
-  return cartelle(p) * p.prezzo;
+  return cartelle(p) * p.prezzo + (p.modo === 'finti' ? p.riporto : 0);
 }
 export const oggetto = (p, id) => (p.modo === 'fissi' && p.fissi[id].oggetto) || '';
 // Importo di un premio fisso: a passi di 10 centesimi fino a 1 €, poi di 50.
@@ -149,6 +153,10 @@ export function conti(p) {
       importi[verso] += importi[id] - parte * n;
       importi[id] = parte * n;
       parti[id] = Array(n).fill(parte);
+    } else if (p.modo === 'finti' && importi[id] && importi[id] < MONETA * n) {
+      // Mai sotto i 10 centesimi finti a testa: li completa il banco.
+      importi[id] = MONETA * n;
+      parti[id] = Array(n).fill(MONETA);
     } else parti[id] = dividi(importi[id], n);
   });
   return { importi, parti, taglio };
@@ -306,4 +314,60 @@ export function vincitori(p, premio, giocatori) {
   const buoni = arrivi.filter((a) => a.t > dopo);
   const primo = Math.min(...buoni.map((a) => a.t));
   return { momento: primo, id: [...new Set(buoni.filter((a) => a.t === primo).map((a) => a.id))] };
+}
+
+// ---------- budget in euro finti ----------
+
+// Il saldo scritto è quello di fine giro. Quello del giro in corso si ricalcola sempre
+// da cartelle e vincite: correggere un premio o una cartella non può contare due volte.
+const contoDi = (p, id) => (id === CARTELLONE ? p.banco : p.partecipanti.find((g) => g.id === id));
+
+// Chi entra riceve il budget confermato da chi conduce.
+export function ricarica(p, id, quanti) {
+  const c = contoDi(p, id);
+  c.saldo = (c.saldo || 0) + quanti;
+  c.ricevuti = (c.ricevuti || 0) + quanti;
+}
+
+const vintoDa = (p, id) => riepilogo(p).find((r) => r.id === id)?.totale || 0;
+const cartelleDi = (p, id) => giocatori(p).find((g) => g.id === id)?.cartelle || 0;
+
+export const disponibile = (p, id) => (contoDi(p, id).saldo || 0) - cartelleDi(p, id) * p.prezzo + vintoDa(p, id);
+
+// Cartelle che può avere in tutto in questo giro, contando quelle già prese.
+export const puoAvere = (p, id) => Math.max(0, Math.min(12, Math.floor((contoDi(p, id).saldo || 0) / p.prezzo)));
+
+// "Nuova partita": chiude i conti del giro. Le cartelle tornano a zero, si ricomprano.
+export function chiudiGiro(p) {
+  if (p.modo === 'finti') {
+    const { importi: imp } = conti(p);
+    const resto = premiAttivi(p).filter((x) => !assegnato(p, x.id)).reduce((s, x) => s + imp[x.id], 0);
+    const saldi = giocatori(p).map((g) => [contoDi(p, g.id), disponibile(p, g.id)]);
+    for (const [c, v] of saldi) c.saldo = v;
+    for (const g of p.partecipanti) g.cartelle = 0;
+    p.riporto = resto;
+    if (p.cartelloneGioca && puoAvere(p, CARTELLONE) < 6) p.cartelloneGioca = false; // senza budget salta il giro
+    p.serata++;
+  }
+  p.estratti = [];
+  p.vincite = {};
+  p.giro++;
+  for (const g of p.partecipanti) delete g.carte;
+}
+
+// Classifica della serata: conta quanto si è guadagnato rispetto al budget ricevuto,
+// così chi ha avuto una ricarica non passa davanti.
+export function classifica(p) {
+  const tutti = p.partecipanti.map((g) => ({ id: g.id, nome: g.nome, ricevuti: g.ricevuti || 0 }));
+  if (p.banco.ricevuti) tutti.push({ id: CARTELLONE, nome: 'Cartellone', ricevuti: p.banco.ricevuti });
+  return tutti.map((g) => ({ ...g, saldo: disponibile(p, g.id), guadagno: disponibile(p, g.id) - g.ricevuti }))
+    .sort((a, b) => b.guadagno - a.guadagno || b.saldo - a.saldo);
+}
+
+// "Azzera e ricomincia": tutti tornano al budget di partenza.
+export function azzera(p) {
+  for (const c of p.partecipanti) if (c.ricevuti !== undefined) c.saldo = c.ricevuti = p.budget;
+  p.banco = { saldo: 0, ricevuti: 0 }; // se gioca ancora, riceve di nuovo il budget
+  for (const g of p.partecipanti) { g.cartelle = 0; delete g.carte; }
+  Object.assign(p, { estratti: [], vincite: {}, riporto: 0, serata: 0, giro: p.giro + 1 });
 }
