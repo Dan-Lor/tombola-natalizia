@@ -181,4 +181,30 @@ dialog::backdrop{background:#000a}
 #festa strong{font:400 clamp(64px,17vw,200px)/1 Abril,Georgia,serif;background:var(--metallo);-webkit-background-clip:text;background-clip:text;color:transparent;animation:esce .6s cubic-bezier(.2,1.5,.4,1)}
 #festa span{font-size:clamp(20px,4vw,40px);font-weight:700;margin-top:12px;overflow-wrap:anywhere}
 
+/* ---------- telefoni ---------- */
+.largo{width:100%;margin-top:10px}
+#avviso-telefoni:not(:empty),#dt-avviso:not(:empty),#dp-trovati{background:var(--casella);border-radius:12px;padding:10px;margin-top:8px}
+#dp-trovati{font-weight:700;color:var(--oro-chiaro)}
+#non-aggiornati{position:absolute;bottom:0;right:0;background:var(--casella);border-radius:12px;padding:4px 10px;font-size:14px}
+#suggerimento button{background:none;color:inherit;padding:0;text-align:left;width:100%}
+#d-telefoni{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#d-telefoni[open]{display:grid;gap:20px;align-content:start}
+.dt-qr{text-align:center}
+.dt-qr h2{font-size:34px;color:var(--oro-chiaro)}
+#dt-codice{color:var(--oro);font-size:28px;letter-spacing:.12em}
+.qr{width:min(380px,100%);min-width:260px;margin:14px auto;background:#fff;border-radius:16px;padding:8px}
+.qr svg{display:block;width:100%;height:auto}
+.dt-link{max-width:420px;margin:12px auto 0;flex-wrap:wrap}
+.bottone{display:grid;place-items:center;min-height:44px;border-radius:12px;padding:10px 16px;font-weight:700;color:inherit;text-decoration:none}
+#dt-copiato{overflow-wrap:anywhere;user-select:all}
+.dt-elenchi{display:grid;gap:14px;width:100%;max-width:640px;margin:0 auto}
+#d-telefoni li{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--bordo);margin-top:8px}
+#d-telefoni .chi{flex:1 1 140px;overflow-wrap:anywhere}
+#d-telefoni .chi b{display:block}
+#d-telefoni .dopo{max-width:130px}
+@media(min-width:800px){
+  #d-telefoni[open]{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+  .dt-elenchi{align-self:start}
+}
+
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}

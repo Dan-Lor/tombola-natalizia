@@ -16,6 +16,7 @@ const MINIMO_TOMBOLA = 5;
 export function nuovaPartita() {
   return {
     versione: 1,
+    giro: 1,
     fase: 'preparazione', // preparazione | gioco | fine
     prezzo: 20,
     passo: MONETA,
@@ -191,4 +192,95 @@ export function cartelloneHa(p, premio) {
   if (premio === 'tombolino') return piene >= ((p.vincite.tombola || []).includes(CARTELLONE) ? 2 : 1);
   const serve = { ambo: 2, terno: 3, quaterna: 4, quintina: 5 }[premio];
   return righe.some((g) => g.some((k) => k >= serve));
+}
+
+// ---------- cartelle dei telefoni ----------
+
+// Una cartella è [riga, riga, riga]; una riga ha 9 caselle, 0 = vuota.
+// Colonne: 1-9, 10-19, ..., 70-79, 80-90.
+const mescola = (a) => {
+  for (let i = a.length - 1; i > 0; i--) { const j = casuale(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+const colonna = (n) => Math.min(8, Math.floor(n / 10));
+
+// Una serie = 6 cartelle che usano insieme tutti i numeri da 1 a 90, una volta ciascuno.
+export function nuovaSerie() {
+  for (;;) { const s = provaSerie(); if (s) return s; }
+}
+function provaSerie() {
+  // 1. Quanti numeri di ogni colonna in ogni cartella: almeno 1, al massimo 3, 15 in tutto.
+  const quanti = Array.from({ length: 6 }, () => Array(9).fill(1));
+  const resto = [3, 4, 4, 4, 4, 4, 4, 4, 5]; // 9, 10 x 7 e 11 numeri, meno 6 già messi
+  const liberi = Array(6).fill(6);
+  for (const c of mescola([0, 1, 2, 3, 4, 5, 6, 7, 8])) {
+    for (let k = 0; k < resto[c]; k++) {
+      const ok = [0, 1, 2, 3, 4, 5].filter((t) => liberi[t] && quanti[t][c] < 3);
+      if (!ok.length) return null;
+      const max = Math.max(...ok.map((t) => liberi[t])); // chi è più indietro ha la precedenza
+      const scelta = ok.filter((t) => liberi[t] >= max - 1);
+      const t = scelta[casuale(scelta.length)];
+      quanti[t][c]++; liberi[t]--;
+    }
+  }
+  // 2. I numeri di ogni colonna, mescolati e divisi tra le cartelle.
+  const sacchi = Array.from({ length: 9 }, () => []);
+  for (let n = 1; n <= 90; n++) sacchi[colonna(n)].push(n);
+  sacchi.forEach(mescola);
+  // 3. In ogni cartella 5 numeri per riga, crescenti dall'alto in basso in ogni colonna.
+  return quanti.map((q) => {
+    const carta = [0, 1, 2].map(() => Array(9).fill(0));
+    const posti = [5, 5, 5];
+    // Prima le colonne più piene; la riga con più posti liberi ha la precedenza.
+    for (const c of mescola([0, 1, 2, 3, 4, 5, 6, 7, 8]).sort((a, b) => q[b] - q[a])) {
+      const righe = mescola([0, 1, 2]).sort((a, b) => posti[b] - posti[a]).slice(0, q[c]).sort();
+      const numeri = sacchi[c].splice(0, q[c]).sort((a, b) => a - b);
+      righe.forEach((r, i) => { carta[r][c] = numeri[i]; posti[r]--; });
+    }
+    return carta;
+  });
+}
+
+// Assegna le cartelle a chi gioca dal telefono. Ognuno prende cartelle di una stessa serie
+// finché bastano, così nelle sue cartelle i numeri non si ripetono.
+export function distribuisci(p) {
+  let mazzo = [];
+  for (const g of p.partecipanti.filter((x) => x.telefono)) {
+    g.carte = [];
+    while (g.carte.length < g.cartelle) {
+      const servono = Math.min(6, g.cartelle - g.carte.length);
+      if (mazzo.length < servono) mazzo = mescola(nuovaSerie());
+      g.carte.push(...mazzo.splice(0, servono));
+    }
+  }
+}
+
+// ---------- vincite ----------
+
+const SERVE = { ambo: 2, terno: 3, quaterna: 4, quintina: 5 };
+const carteDi = (p, g) => (g.id === CARTELLONE ? GRIGLIE : g.carte || []);
+
+// Momento (1 = primo numero estratto) in cui la cartella raggiunge il premio, o Infinity.
+export function momento(carta, estratti, premio) {
+  const uscita = new Map(estratti.map((n, i) => [n, i + 1]));
+  const righe = carta.map((r) => r.filter(Boolean).map((n) => uscita.get(n) ?? Infinity).sort((a, b) => a - b));
+  if (premio in SERVE) return Math.min(...righe.map((r) => r[SERVE[premio] - 1]));
+  return Math.max(...righe.map((r) => r[4]));
+}
+
+// Chi ha raggiunto per primo il premio: più id se è successo con lo stesso numero.
+// Conta il momento dell'estrazione, non quello in cui chi conduce assegna il premio.
+export function vincitori(p, premio, giocatori) {
+  const arrivi = giocatori.flatMap((g) => carteDi(p, g).map((c) => ({ id: g.id, t: momento(c, p.estratti, premio) })))
+    .filter((a) => a.t < Infinity);
+  let dopo = 0;
+  if (premio === 'tombolino') {
+    // Le cartelle che hanno vinto la tombola non contano; la seconda cartella della stessa persona sì.
+    const vinte = new Set(p.vincite.tombola || []);
+    dopo = Math.min(Infinity, ...arrivi.filter((a) => vinte.has(a.id)).map((a) => a.t));
+    if (dopo === Infinity) dopo = 0; // tombola vinta con una cartella di carta
+  }
+  const buoni = arrivi.filter((a) => a.t > dopo);
+  const primo = Math.min(...buoni.map((a) => a.t));
+  return { momento: primo, id: [...new Set(buoni.filter((a) => a.t === primo).map((a) => a.id))] };
 }

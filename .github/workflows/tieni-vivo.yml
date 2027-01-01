@@ -1,0 +1,46 @@
+# Copiare in .github/workflows/tieni-vivo.yml
+# Evita la pausa del progetto gratuito Supabase, che scatta dopo circa 7 giorni con poca attività.
+name: Tieni vivo il database
+on:
+  schedule:
+    - cron: '17 */6 * * *' # quattro volte al giorno
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: tieni-vivo
+jobs:
+  battito:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Valori pubblici, gli stessi di rete-config.js.
+      URL: https://wfjenvoapocpvaiqxzmh.supabase.co
+      CHIAVE: sb_publishable_d-cgsZDFeFopf4BCii1pHQ_m6QMPXUj
+    steps:
+      - name: Scrivi e leggi una tabella
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do
+            curl -fsS --retry 3 --retry-all-errors --max-time 30 -X POST "$URL/rest/v1/rpc/batti" \
+              -H "apikey: $CHIAVE" -H 'Content-Type: application/json' -d '{}'
+            echo
+            curl -fsS --retry 3 --retry-all-errors --max-time 30 "$URL/rest/v1/battito?select=quando" -H "apikey: $CHIAVE" | tee risposta.json
+            grep -q quando risposta.json
+            sleep 20
+          done
+      - uses: actions/checkout@v4
+      # GitHub spegne le pianificazioni dei repository pubblici dopo 60 giorni senza attività:
+      # se l'ultimo commit ha più di 30 giorni se ne fa uno, quindi circa una volta al mese.
+      - name: Un commit al mese
+        run: |
+          set -euo pipefail
+          eta=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 ))
+          echo "Ultimo commit: $eta giorni fa"
+          if [ "$eta" -ge 30 ]; then
+            date -u +%F > .github/ultimo-battito.txt
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add .github/ultimo-battito.txt
+            git commit -m 'Battito mensile'
+            git push
+          fi

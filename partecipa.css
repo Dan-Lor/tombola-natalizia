@@ -1,0 +1,55 @@
+/* Il telefono: stessi colori, caratteri e temi del cartellone. */
+#particelle{z-index:7}
+#vista{max-width:900px;margin:auto;display:grid;gap:12px;align-content:start}
+#vista h1{font-size:clamp(34px,11vw,52px);overflow-wrap:anywhere}
+#vista header{padding:6vh 0 8px}
+#vista header p{margin-top:8px;font-size:18px;overflow-wrap:anywhere}
+.stretto{width:100%;max-width:460px;justify-self:center;display:grid;gap:12px}
+.campo{display:grid;gap:6px;font-weight:700}
+.campo input{width:100%}
+.totale{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--bordo);padding-top:12px;margin-top:8px}
+.totale b,.grande{font:400 34px/1.1 Abril,Georgia,serif;color:var(--oro)}
+.avanti{min-height:56px;font-size:19px;box-shadow:0 5px 0 var(--oro-scuro)}
+.errore:not(:empty){background:var(--casella);border-radius:12px;padding:10px}
+.premi li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--bordo);font-weight:700}
+.premi li span{overflow-wrap:anywhere}
+.premi li small{display:inline;margin-left:6px}
+.premi b{flex:none;color:var(--oro)}
+.premi h2,section h2{margin-bottom:8px}
+label.riga.riquadro{background:var(--pannello);border-radius:16px;padding:8px 20px}
+
+/* In alto numero e premio restano fermi, le cartelle scorrono. */
+#alto{position:sticky;top:0;z-index:2;background:var(--fondo);margin:calc(-1 * max(16px,env(safe-area-inset-top))) -16px 0;padding:max(8px,env(safe-area-inset-top)) 16px 8px;display:grid;gap:6px}
+#numeri{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:8px}
+#precedenti{display:grid;gap:3px}
+#precedenti span{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--casella);color:var(--oro-chiaro);font-weight:800}
+#ultimo{justify-self:center;font:400 96px/1 Abril,Georgia,serif;font-variant-numeric:lining-nums;background:var(--metallo);-webkit-background-clip:text;background-clip:text;color:transparent;padding:0 .08em}
+#ultimo.attesa{font-size:26px}
+#ultimo.nuovo{animation:esce .5s cubic-bezier(.2,1.5,.4,1)}
+#destra{display:grid;gap:6px;justify-items:end;font-weight:700}
+#premio{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;border:2px solid var(--oro);border-radius:12px;background:var(--pannello);padding:8px 14px;font-weight:700}
+#premio b{color:var(--oro)}
+#sotto{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
+#sotto label{display:flex;align-items:center;gap:8px;min-height:44px}
+#cartelle{display:grid;gap:10px}
+@media(min-width:700px){#cartelle{grid-template-columns:1fr 1fr}}
+.cartella{background:#fff7e8;color:#14224a;border-radius:14px;padding:6px}
+.cartella h2{font:700 14px/1.4 Figtree,system-ui,sans-serif;padding:0 6px 4px;color:#5a4420;margin:0}
+.caselle{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px}
+.caselle>*{min-height:48px;border-radius:8px;background:#ebdfc4}
+.caselle button{padding:0;background:#fff;color:#14224a;font:800 clamp(18px,5.6vw,23px)/1 Figtree,system-ui,sans-serif;font-variant-numeric:lining-nums tabular-nums}
+.caselle button[aria-pressed=true]{background:radial-gradient(circle,#f3b62a 62%,#fff 66%);color:#3a2200}
+.caselle .trema{animation:trema .35s}
+@keyframes trema{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+#griglia{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:12px}
+#griglia span{display:grid;place-items:center;aspect-ratio:1/1;border-radius:6px;background:var(--casella);color:var(--spento);font-weight:700;font-size:14px}
+#griglia .uscito{background:var(--oro);color:var(--oro-ink)}
+
+#rete,#avvisino{position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));margin:0 auto;max-width:460px;z-index:4;background:var(--casella);box-shadow:0 0 0 1px var(--bordo);border-radius:14px;padding:10px 14px;text-align:center;font-weight:700;overflow-wrap:anywhere}
+#avvisino{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 56px)}
+#festa-tel{position:fixed;inset:0;z-index:6;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:24px;background:#050b1cee;overflow-wrap:anywhere}
+#festa-tel strong{font:400 clamp(52px,19vw,120px)/1 Abril,Georgia,serif;background:var(--metallo);-webkit-background-clip:text;background-clip:text;color:transparent;animation:esce .6s cubic-bezier(.2,1.5,.4,1)}
+#festa-tel span{font-size:24px;font-weight:700}
+#festa-tel small{font-size:16px}
+#festa-tel button{margin-top:12px;min-width:240px}
+#vista .stretto>p{text-shadow:0 0 6px var(--fondo),0 0 3px var(--fondo),0 0 3px var(--fondo)}

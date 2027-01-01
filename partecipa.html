@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="it" data-tema="natale">
+<head>
+<meta charset="utf-8">
+<title>Tombola di Natale - le tue cartelle</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1f45">
+<link rel="icon" href="icone/icona-192.png">
+<link rel="stylesheet" href="stile.css">
+<link rel="stylesheet" href="partecipa.css">
+</head>
+<body>
+<div id="sfondo" aria-hidden="true"></div>
+<main id="vista"></main>
+<p id="rete" role="status" hidden>Senza rete, mi ricollego</p>
+<p id="avvisino" role="status" hidden></p>
+<div id="festa-tel" role="dialog" aria-modal="true" aria-labelledby="ft-premio" hidden>
+  <strong id="ft-premio"></strong>
+  <span id="ft-quanto"></span>
+  <small id="ft-dove"></small>
+  <button id="ft-chiudi" class="primario">Torna alle cartelle</button>
+</div>
+<canvas id="particelle" aria-hidden="true"></canvas>
+<script defer src="librerie/supabase.js"></script>
+<script type="module" src="partecipa.js"></script>
+</body>
+</html>

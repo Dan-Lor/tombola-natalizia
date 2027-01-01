@@ -1,23 +1,11 @@
 import * as G from './gioco.js';
 import { TEMI, disegno, Particelle } from './sfondi.js';
 import * as S from './suoni.js';
+import { Telefoni } from './telefoni.js';
+import { $, el, euro, elenco } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
-const euro = (c) => (c / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '\u00a0€';
-
-// Costruisce elementi senza innerHTML: i nomi scritti dalle persone restano testo.
-function el(tag, attr = {}, ...figli) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attr)) {
-    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
-    else if (v === true) e.setAttribute(k, '');
-    else if (v !== false && v != null) e.setAttribute(k, v);
-  }
-  e.append(...figli.filter((x) => x != null));
-  return e;
-}
 
 // ---------- stato, salvato a ogni modifica ----------
 
@@ -31,7 +19,12 @@ try {
 } catch { /* primo avvio o memoria non disponibile */ }
 function salva() {
   try { localStorage.setItem(CHIAVE, JSON.stringify({ partita: p, opzioni: opz })); } catch { /* si gioca lo stesso */ }
+  telefoni?.aggiorna();
 }
+// Si crea più sotto, quando il resto del cartellone è pronto.
+let telefoni = null;
+// Vero mentre il numero estratto sta ancora girando sul palco.
+let inGiro = false;
 
 const particelle = Particelle($('particelle'));
 function applicaTema(id) {
@@ -69,19 +62,28 @@ function disegnaPreparazione() {
   $('prezzo').value = (p.prezzo / 100).toLocaleString('it-IT', { minimumFractionDigits: 2 });
   $('cartellone-gioca').checked = p.cartelloneGioca;
   $('inizia').textContent = p.estratti.length ? 'Riprendi la tombola' : 'Inizia la tombola';
+  telefoni?.disegna();
   disegnaPartecipanti();
 }
 
 function disegnaPartecipanti() {
   $('partecipanti').replaceChildren(...p.partecipanti.map((g) => {
-    const cambia = (d) => { g.cartelle = Math.min(99, Math.max(1, g.cartelle + d)); disegnaPartecipanti(); };
+    // A partita iniziata le cartelle sul telefono sono già distribuite.
+    const fisse = !!g.telefono && p.estratti.length > 0;
+    const max = g.telefono ? 12 : 99;
+    const cambia = (d) => { g.cartelle = Math.min(max, Math.max(1, g.cartelle + d)); disegnaPartecipanti(); };
     return el('li', {},
-      el('b', {}, g.nome),
+      el('b', {}, g.nome, telefoni?.attivi ? el('small', {}, g.telefono ? 'telefono' : 'carta') : null),
       el('span', { class: 'passi' },
-        el('button', { type: 'button', 'aria-label': `Una cartella in meno per ${g.nome}`, disabled: g.cartelle === 1, onclick: () => cambia(-1) }, '−'),
+        el('button', { type: 'button', 'aria-label': `Una cartella in meno per ${g.nome}`, disabled: fisse || g.cartelle === 1, onclick: () => cambia(-1) }, '−'),
         el('output', { 'aria-label': 'Cartelle' }, String(g.cartelle)),
-        el('button', { type: 'button', 'aria-label': `Una cartella in più per ${g.nome}`, onclick: () => cambia(1) }, '+')),
-      el('button', { type: 'button', class: 'togli', 'aria-label': `Togli ${g.nome}`, onclick: () => { p.partecipanti = p.partecipanti.filter((x) => x !== g); disegnaPartecipanti(); } }, '×'));
+        el('button', { type: 'button', 'aria-label': `Una cartella in più per ${g.nome}`, disabled: fisse || g.cartelle >= max, onclick: () => cambia(1) }, '+')),
+      el('button', { type: 'button', class: 'togli', 'aria-label': `Togli ${g.nome}`, onclick: () => {
+        if (fisse && !confirm(`Togliere ${g.nome}? Le sue cartelle spariscono dal suo telefono.`)) return;
+        telefoni?.tolto(g);
+        p.partecipanti = p.partecipanti.filter((x) => x !== g);
+        disegnaPartecipanti();
+      } }, '×'));
   }));
   $('esempio').hidden = p.partecipanti.length > 0;
   $('avviso').textContent = '';
@@ -152,8 +154,17 @@ $('inizia').onclick = () => {
   S.sblocca();
   S.precarica();
   if (!p.estratti.length && opz.voce) S.parla('inizio');
+  distribuisciCarte();
   mostra('gioco');
 };
+
+// Prima del primo numero, dà le cartelle a chi gioca dal telefono e non le ha ancora.
+// Chi le ha già non le cambia, nemmeno ricaricando la pagina.
+function distribuisciCarte() {
+  if (p.estratti.length) return;
+  const senza = p.partecipanti.filter((g) => g.telefono && g.carte?.length !== g.cartelle);
+  if (senza.length) G.distribuisci({ partecipanti: senza });
+}
 
 // ---------- cartellone ----------
 
@@ -187,6 +198,8 @@ async function estrai() {
   disegnaComandi();
   S.sblocca();
   try {
+    distribuisciCarte();
+    inGiro = true;
     const n = G.estrai(p);
     salva(); // salvato subito: ricaricare la pagina non fa perdere il numero
     const num = $('numero');
@@ -198,6 +211,8 @@ async function estrai() {
     }
     num.textContent = n;
     num.className = 'esce';
+    inGiro = false;
+    telefoni?.subito();
     $('annuncio').textContent = `Numero ${n}`;
     if (opz.effetti) S.effetti.campanella();
     await pausa(250);
@@ -208,10 +223,12 @@ async function estrai() {
     disegnaPalco();
     controllaCartellone();
   } finally {
+    inGiro = false;
     occupato = false;
     disegnaComandi();
   }
   if (p.estratti.length === 90) fermaAuto();
+  trovaVincite();
   programma();
 }
 
@@ -263,12 +280,14 @@ function fermaAuto() {
   inPausa = false;
   clearTimeout(timer);
   disegnaComandi();
+  telefoni?.aggiorna();
 }
 // In pausa il cartellone resta visibile, per controllare con calma le cartelle.
 function metti(pausaSi) {
   inPausa = pausaSi;
   clearTimeout(timer);
   disegnaComandi();
+  telefoni?.aggiorna();
   if (!pausaSi && auto && !occupato) estrai();
 }
 function disegnaComandi() {
@@ -304,8 +323,30 @@ function disegnaPremi() {
   controllaCartellone();
 }
 
-function controllaCartellone() {
+// Con i telefoni il cartellone conosce le cartelle e trova da solo chi ha vinto.
+function trovati() {
   const ora = G.premioInGioco(p);
+  const alTelefono = p.partecipanti.filter((g) => g.telefono && g.carte?.length);
+  if (!ora || !alTelefono.length || (ora.id === 'tombolino' && !G.assegnato(p, 'tombola'))) return null;
+  const v = G.vincitori(p, ora.id, G.giocatori(p).filter((g) => g.telefono || g.id === G.CARTELLONE));
+  if (!v.id.length) return null;
+  const testo = `${elenco(v.id.map(nomeDi))} ${v.id.length > 1 ? 'hanno' : 'ha'} fatto ${ora.nome.toLowerCase()} con il ${p.estratti[v.momento - 1]}.`;
+  return { premio: ora, id: v.id, testo, chiave: `${p.giro}:${ora.id}:${[...v.id].sort()}` };
+}
+const giaVisti = new Set(); // chiuse senza assegnare: non si riaprono da sole
+function trovaVincite() {
+  controllaCartellone();
+  const t = trovati();
+  if (!t || giaVisti.has(t.chiave) || p.fase !== 'gioco' || occupato || document.querySelector('dialog[open]') || !$('festa').hidden) return;
+  apriPremio(t.premio);
+}
+
+function controllaCartellone() {
+  const ora = G.premioInGioco(p), t = trovati();
+  if (t) {
+    $('suggerimento').replaceChildren(el('button', { type: 'button', onclick: () => apriPremio(t.premio) }, `${t.testo} Tocca per assegnare.`));
+    return;
+  }
   $('suggerimento').textContent = p.cartelloneGioca && ora && G.cartelloneHa(p, ora.id) ? `Il cartellone ha fatto ${ora.nome.toLowerCase()}!` : '';
 }
 
@@ -320,6 +361,16 @@ function apriPremio(x) {
   }
   premioAperto = x;
   scelti = new Set(p.vincite[x.id] || []);
+  const t = trovati();
+  const trovato = t?.premio.id === x.id ? t : null;
+  if (trovato) {
+    scelti = new Set(trovato.id);
+    giaVisti.add(trovato.chiave);
+  }
+  const carta = p.partecipanti.some((g) => !g.telefono);
+  $('dp-trovati').hidden = !trovato;
+  $('dp-trovati').textContent = trovato
+    ? `${trovato.testo}${carta ? ` Ha fatto ${x.nome.toLowerCase()} anche qualcuno con la cartella di carta? Aggiungilo qui.` : ''}` : '';
   $('dp-titolo').textContent = `${x.nome}, ${euro(G.importi(p)[x.id])}`;
   disegnaScelte();
   $('d-premio').showModal();
@@ -336,7 +387,7 @@ function disegnaScelte() {
   const uguali = parti.every((v) => v === parti[0]);
   $('dp-testo').textContent = parti.length > 1
     ? `${parti.length} vincitori: ${uguali ? `${euro(parti[0])} a testa` : [...scelti].map((id, i) => `${nomeDi(id)} ${euro(parti[i])}`).join(', ')}${spiega}`
-    : 'Chi ha vinto? Puoi scegliere più persone.';
+    : $('dp-trovati').hidden ? 'Chi ha vinto? Puoi scegliere più persone.' : '';
   $('dp-scelte').replaceChildren(...G.giocatori(p).map((g) => el('button', { type: 'button', 'aria-pressed': String(scelti.has(g.id)), 'data-g': g.id,
     onclick: () => { scelti.has(g.id) ? scelti.delete(g.id) : scelti.add(g.id); disegnaScelte(); [...$('dp-scelte').children].find((b) => b.dataset.g === g.id)?.focus(); } }, g.nome)));
   $('dp-ok').textContent = gia ? (scelti.size ? 'Salva' : 'Annulla assegnazione') : 'Assegna';
@@ -365,7 +416,9 @@ $('dp-ok').onclick = async () => {
 function chiudiFesta() {
   if ($('festa').hidden) return;
   $('festa').hidden = true;
-  if (p.fase === 'gioco' && !G.premioInGioco(p)) termina();
+  if (p.fase !== 'gioco') return;
+  if (!G.premioInGioco(p)) termina();
+  else trovaVincite();
 }
 $('festa').onclick = chiudiFesta;
 
@@ -389,6 +442,8 @@ $('nuova').onclick = () => {
   // Restano nomi, cartelle, prezzo e premi: di solito si rigioca con gli stessi.
   p.estratti = [];
   p.vincite = {};
+  p.giro++;
+  for (const g of p.partecipanti) delete g.carte;
   mostra('preparazione');
 };
 
@@ -436,6 +491,17 @@ document.addEventListener('visibilitychange', tieniAcceso);
 addEventListener('pointerdown', () => { S.sblocca(); S.precarica(); }, { once: true });
 
 applicaTema(opz.tema);
+telefoni = Telefoni({
+  partita: p,
+  vista: () => ({ tema: opz.tema, inPausa, inGiro }),
+  cambiato() {
+    if (p.fase === 'gioco') { distribuisciCarte(); disegnaPremi(); }
+    else if (p.fase === 'preparazione') disegnaPartecipanti();
+    salva();
+  },
+});
+$('telefoni').onclick = () => { S.sblocca(); telefoni.apri($('avviso-telefoni')); };
+$('menu-telefoni').onclick = () => { $('d-menu').close(); telefoni.apri($('suggerimento')); };
 mostra(p.fase);
 
 if ('serviceWorker' in navigator && window.top === window && document.querySelector('link[rel=manifest]')) {

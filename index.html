@@ -38,6 +38,8 @@
       <button class="secondario">Aggiungi</button>
     </form>
     <button id="esempio" class="testo" type="button">Prova con nomi di esempio</button>
+    <button id="telefoni" class="secondario largo" type="button">Fai entrare con il telefono</button>
+    <p id="avviso-telefoni" role="status"></p>
     <label class="riga interruttore">
       <span>Gioca anche il cartellone<small>Vale come 6 cartelle di chi tiene il banco</small></span>
       <input type="checkbox" role="switch" id="cartellone-gioca">
@@ -75,6 +77,7 @@
     <div id="numero" aria-hidden="true"></div>
     <p id="in-pausa" role="status" hidden>Gioco in pausa</p>
     <p id="conto"></p>
+    <p id="non-aggiornati" role="status" hidden>I telefoni non sono aggiornati</p>
   </div>
   <p id="annuncio" class="nascosto" aria-live="assertive"></p>
   <div id="tabellone" aria-label="Cartellone da 1 a 90"></div>
@@ -104,6 +107,7 @@
 
 <dialog id="d-premio" aria-labelledby="dp-titolo">
   <h2 id="dp-titolo"></h2>
+  <p id="dp-trovati" hidden></p>
   <p id="dp-testo"></p>
   <div id="dp-scelte"></div>
   <div class="azioni">
@@ -122,6 +126,7 @@
   <h3>Sfondo</h3>
   <div class="temi" role="group" aria-label="Sfondo"></div>
   <div class="azioni colonna">
+    <button id="menu-telefoni" class="secondario">Telefoni (QR)</button>
     <button id="schermo" class="secondario">Schermo intero</button>
     <button id="modifica" class="secondario">Modifica partecipanti e premi</button>
     <button id="termina" class="secondario">Termina la partita</button>
@@ -129,7 +134,42 @@
   </div>
 </dialog>
 
+<dialog id="d-telefoni" aria-labelledby="dt-titolo">
+  <div class="dt-qr">
+    <h2 id="dt-titolo">Inquadra e gioca</h2>
+    <div id="dt-qr" class="qr" role="img" aria-label="Codice QR per entrare con il telefono"></div>
+    <p>Codice partita <strong id="dt-codice"></strong></p>
+    <div class="azioni dt-link">
+      <a id="dt-whatsapp" class="bottone secondario" target="_blank" rel="noopener">Manda su WhatsApp</a>
+      <button id="dt-copia" class="secondario" type="button">Copia il link</button>
+    </div>
+    <p id="dt-copiato" role="status"></p>
+  </div>
+  <div class="dt-elenchi">
+    <p id="dt-avviso" role="alert"></p>
+    <section>
+      <h2>Vogliono entrare</h2>
+      <ul id="dt-attesa"></ul>
+      <p id="dt-nessuno">Nessuna richiesta per ora.</p>
+    </section>
+    <section>
+      <h2 id="dt-titolo-giocano">Giocano in 0</h2>
+      <ul id="dt-giocano"></ul>
+    </section>
+    <button id="dt-chiudi" class="primario">Chiudi</button>
+    <button id="dt-spegni" class="testo">Spegni i telefoni</button>
+  </div>
+</dialog>
+
+<dialog id="d-qr" aria-labelledby="dq-titolo">
+  <h2 id="dq-titolo"></h2>
+  <p>Inquadralo con il suo telefono.</p>
+  <div id="dq-qr" class="qr" role="img" aria-label="Codice QR personale"></div>
+  <div class="azioni"><button id="dq-chiudi" class="primario">Fatto</button></div>
+</dialog>
+
 <div id="festa" hidden aria-live="polite"><strong></strong><span></span></div>
+<script defer src="librerie/supabase.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
