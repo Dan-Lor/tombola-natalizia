@@ -1,0 +1,17 @@
+{
+  "name": "Tombola di Natale",
+  "short_name": "Tombola",
+  "description": "Cartellone della tombola con voce, premi e sfondi di festa.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d1f45",
+  "theme_color": "#0d1f45",
+  "icons": [
+    { "src": "icone/icona-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icone/icona-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icone/icona-maschera-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
