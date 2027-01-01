@@ -1,7 +1,8 @@
 // Dopo la prima apertura la tombola funziona anche senza rete.
 // Cambia VERSIONE se sostituisci voci, caratteri o icone.
-const VERSIONE = 'tombola-5';
-const PAGINA = ['./', 'stile.css', 'app.js', 'gioco.js', 'sfondi.js', 'suoni.js', 'manifest.webmanifest'];
+const VERSIONE = 'tombola-7';
+const PAGINA = ['./', 'stile.css', 'app.js', 'gioco.js', 'sfondi.js', 'suoni.js', 'manifest.webmanifest',
+  'dom.js', 'telefoni.js', 'rete.js', 'rete-config.js', 'librerie/supabase.js', 'librerie/qrcode.mjs'];
 const FISSI = [
   'fonts/abril.woff2', 'fonts/figtree.woff2', 'icone/icona-180.png', 'icone/icona-192.png', 'icone/icona-512.png',
   ...Array.from({ length: 91 }, (_, n) => `audio/${n}.mp3`),
@@ -24,7 +25,10 @@ self.addEventListener('fetch', (e) => {
   const fisso = /\/(audio|fonts|icone)\//.test(u.pathname);
   e.respondWith((async () => {
     const c = await caches.open(VERSIONE);
-    const chiave = e.request.mode === 'navigate' ? './' : e.request;
+    // Solo il cartellone sta sotto './': la pagina del telefono non deve prenderne il posto.
+    const radice = new URL('./', location.href).pathname;
+    const cartellone = e.request.mode === 'navigate' && (u.pathname === radice || u.pathname === radice + 'index.html');
+    const chiave = cartellone ? './' : e.request;
     const salvato = await c.match(chiave, { ignoreSearch: true });
     if (fisso && salvato) return salvato;
     // Pagina e codice: prima la rete, così gli aggiornamenti arrivano da soli.

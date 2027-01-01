@@ -1,0 +1,5 @@
+I file audio di questa cartella NON sono coperti dalla licenza MIT del progetto.
+
+Voce generata con elevenlabs.io, piano gratuito: uso solo non commerciale,
+con l'obbligo di citare elevenlabs.io. Per un uso diverso sostituisci i file
+con registrazioni tue.

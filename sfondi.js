@@ -164,7 +164,7 @@ export function Particelle(canvas) {
         cx.globalAlpha = 0.4 + k * 0.6; cx.beginPath(); cx.arc(p.x, p.y, 5, 0, 6.283); cx.fill();
       }
       cx.globalAlpha = 1;
-    } else {
+    } else if (tipo === 'fuochi') {
       if (t > prossimo) {
         prossimo = t + 1300 + c() * 1800;
         scoppio(L * (0.1 + c() * 0.8), A * (0.08 + c() * 0.3), ['#ffd35a', '#ff6fa5', '#8fe3ff', '#fff'][(c() * 4) | 0], 30, 110);
