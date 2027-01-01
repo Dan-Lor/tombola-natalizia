@@ -82,27 +82,77 @@ const DISEGNI = {
     ${fila(9, 706, 260, '#17614f', '#104a3d', '#dff3ec')}<path d="M0 702Q260 664 560 704T1200 690V800H0Z" fill="#dff3ec"/>
     ${pino(60, 790, 400, '#0c4438', '#07332a', '#f4fffb')}${pino(1150, 795, 440, '#0c4438', '#07332a', '#f4fffb')}<path d="M0 768Q300 738 620 770T1200 756V800H0Z" fill="#f4fffb"/>`;
   },
+  // Capodanno a Bari, di notte: San Nicola sopra la città vecchia, il Teatro Margherita
+  // sull'acqua e i lampioni del lungomare. I fuochi li lancia la parte animata.
   capodanno() {
     const r = seme(41);
-    const citta = (c, base, hh, luci) => {
-      let x = -20, s = '';
-      while (x < 1220) {
-        const w = 46 + r() * 60, h = hh * (0.45 + r() * 0.75);
-        s += `<path d="M${x} 800V${base - h}h${w}V800Z" fill="${c}"/>`;
-        if (r() > 0.7) s += `<path d="M${x + w / 2} ${base - h}v-34" stroke="${c}" stroke-width="4"/>`;
-        if (luci) for (let y = base - h + 14; y < 780; y += 22) for (let k = 9; k < w - 12; k += 16) if (r() > 0.55) s += `<path d="M${(x + k).toFixed(0)} ${y.toFixed(0)}h7v10h-7z" fill="${r() > 0.3 ? '#ffd777' : '#ff9fc4'}"/>`;
-        x += w + 2;
-      }
-      return s;
-    };
-    const fuoco = (x, y, R, c) => Array.from({ length: 20 }, (_, i) => {
-      const a = (i / 20) * Math.PI * 2, d = R * (i % 2 ? 1 : 0.72), p = (k) => `${(x + Math.cos(a) * d * k).toFixed(0)} ${(y + Math.sin(a) * d * k + k * k * 10).toFixed(0)}`;
-      return `<path d="M${p(0.3)}L${p(0.92)}" stroke="${c}" stroke-width="3.5" stroke-linecap="round"/><circle cx="${p(1).split(' ')[0]}" cy="${p(1).split(' ')[1]}" r="4" fill="${c}"/>`;
+    const f = (n) => n.toFixed(0);
+    const finestra = (x, y, w = 9, h = 14, c = '#ffd27a') => `<path d="M${f(x)} ${f(y + h)}V${f(y + w / 2)}a${w / 2} ${w / 2} 0 0 1 ${w} 0V${f(y + h)}Z" fill="${c}"/>`;
+    const scoppio = (x, y, R, c) => `<circle cx="${x}" cy="${y}" r="${R * 1.5}" fill="${c}" opacity=".1"/>` + Array.from({ length: 22 }, (_, i) => {
+      const a = (i / 22) * Math.PI * 2, d = R * (i % 2 ? 1 : 0.68);
+      const px = (k) => f(x + Math.cos(a) * d * k), py = (k) => f(y + Math.sin(a) * d * k + k * k * 12);
+      return `<path d="M${px(0.35)} ${py(0.35)}L${px(0.9)} ${py(0.9)}" stroke="${c}" stroke-width="3" stroke-linecap="round" opacity=".8"/><circle cx="${px(1)}" cy="${py(1)}" r="3.5" fill="${c}"/>`;
     }).join('');
-    return `<defs><linearGradient id="c4" x2="0" y2="1"><stop stop-color="#1c0a30"/><stop offset="1" stop-color="#8a2f74"/></linearGradient></defs>
-    <rect width="1200" height="800" fill="url(#c4)"/>${stelle(r, 60)}
-    ${fuoco(210, 190, 120, '#ffd35a')}${fuoco(960, 170, 145, '#ff6fa5')}${fuoco(600, 120, 85, '#8fe3ff')}
-    ${citta('#5e2360', 690, 190)}${citta('#2a0f3d', 740, 200, true)}`;
+
+    // Case della città vecchia: intonaci caldi, tetti piatti, finestre accese.
+    const muri = [['#e8a87c', '#b9765e'], ['#f0c38e', '#c08f68'], ['#d98b7f', '#a96265'], ['#efd3a6', '#bfa07c'], ['#c9907f', '#996669']];
+    let case_ = '';
+    for (let x = -30, i = 0; x < 1220; i++) {
+      const w = 52 + r() * 46, h = 46 + r() * 52, [muro, ombra] = muri[i % 5], y = 692 - h;
+      case_ += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h + 10)}" rx="5" fill="${muro}"/><rect x="${f(x + w * 0.72)}" y="${f(y)}" width="${f(w * 0.28)}" height="${f(h + 10)}" rx="4" fill="${ombra}"/>
+      <rect x="${f(x - 3)}" y="${f(y - 4)}" width="${f(w + 6)}" height="9" rx="4.5" fill="#f7e2c4"/>`;
+      for (let yy = y + 14; yy < 670; yy += 28) for (let xx = x + 9; xx < x + w - 14; xx += 20) if (r() > 0.4) case_ += finestra(xx, yy);
+      x += w - 2;
+    }
+
+    // Basilica di San Nicola: facciata a salienti, rosone, tre portali e le due torri diverse.
+    const nicola = `<g>
+      <circle cx="530" cy="600" r="150" fill="url(#a4)"/>
+      <rect x="432" y="516" width="52" height="180" rx="4" fill="url(#c5)"/><path d="M428 518h60l-8-16h-44Z" fill="#f3dfc0"/>
+      <rect x="578" y="496" width="54" height="200" rx="4" fill="url(#c5)"/><path d="M574 498L605 466L636 498Z" fill="#c8775c"/>
+      ${finestra(448, 540, 18, 30)}${finestra(448, 590, 18, 30)}${finestra(596, 520, 18, 30)}${finestra(596, 574, 18, 30)}
+      <path d="M472 696V570L494 558V536L532 500L570 536V558L592 570V696Z" fill="url(#c6)"/>
+      <path d="M470 572L495 558V537L532 501L569 537V558L594 572" stroke="#fff0d2" stroke-width="6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="532" cy="558" r="17" fill="#ffd27a" stroke="#a96a4d" stroke-width="4"/><path d="M532 541v34M515 558h34M520 546l24 24M544 546l-24 24" stroke="#a96a4d" stroke-width="2"/>
+      ${finestra(505, 590, 12, 26)}${finestra(547, 590, 12, 26)}
+      <path d="M515 696V652a17 17 0 0 1 34 0V696Z" fill="#6b3a34"/><path d="M482 696V668a11 11 0 0 1 22 0V696Z M560 696V668a11 11 0 0 1 22 0V696Z" fill="#6b3a34"/></g>`;
+
+    // Teatro Margherita: sul mare, rosso e crema, cupola al centro e due torrette.
+    const torretta = (x) => `<rect x="${x}" y="592" width="44" height="106" rx="5" fill="#c9545a"/><rect x="${x - 4}" y="586" width="52" height="12" rx="6" fill="#f6e3c4"/>
+      <path d="M${x + 2} 588q20-42 40 0Z" fill="#7fb3ad"/><path d="M${x + 22} 558v-14" stroke="#f6c945" stroke-width="4" stroke-linecap="round"/>${finestra(x + 13, 610, 18, 30)}${finestra(x + 13, 652, 18, 30)}`;
+    const margherita = `<g>
+      <circle cx="758" cy="640" r="140" fill="url(#a4)"/>
+      <path d="M660 718v-22M700 718v-22M740 718v-22M780 718v-22M820 718v-22M856 718v-22" stroke="#7a4a55" stroke-width="10"/>
+      <rect x="646" y="692" width="224" height="14" rx="7" fill="#f6e3c4"/>
+      <rect x="672" y="620" width="172" height="76" rx="6" fill="#d9666a"/><rect x="668" y="612" width="180" height="14" rx="7" fill="#f6e3c4"/>
+      ${[690, 718, 786, 814].map((x) => finestra(x, 642, 16, 36)).join('')}
+      <rect x="722" y="584" width="72" height="112" rx="6" fill="#f0d9b6"/><path d="M714 590L758 562L802 590Z" fill="#f6e3c4"/>
+      <path d="M728 566q30-66 60 0Z" fill="#7fb3ad"/><path d="M742 558q6-26 22-34" stroke="#bfe0d8" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M758 533v-18" stroke="#f6c945" stroke-width="4" stroke-linecap="round"/>
+      ${finestra(742, 636, 32, 60)}${finestra(732, 598, 12, 22)}${finestra(752, 598, 12, 22)}${finestra(772, 598, 12, 22)}
+      ${torretta(652)}${torretta(820)}</g>`;
+
+    // Lampione del lungomare: palo in ghisa, due bracci e tre globi.
+    const lampione = (x) => `<circle cx="${x}" cy="664" r="62" fill="url(#a4)"/>
+      <path d="M${x} 792V668M${x - 26} 680q2 20 26 16q24 4 26-16" stroke="#17142e" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M${x - 11} 792h22l-5-18h-12Z" fill="#17142e"/>
+      ${[[-26, 670], [0, 656], [26, 670]].map(([d, y]) => `<circle cx="${x + d}" cy="${y}" r="11" fill="#fff0bd"/><circle cx="${x + d - 3}" cy="${y - 3}" r="3.5" fill="#fff"/><path d="M${x + d - 7} ${y + 11}h14" stroke="#17142e" stroke-width="5" stroke-linecap="round"/>`).join('')}`;
+
+    const riflessi = Array.from({ length: 70 }, () => {
+      const y = 712 + r() * 44;
+      return `<path d="M${f(r() * 1180)} ${f(y)}h${f(8 + r() * 30)}" stroke="${['#ffd27a', '#ffd27a', '#ff9fb2', '#8fd8ff'][(r() * 4) | 0]}" stroke-width="3" stroke-linecap="round" opacity="${(0.25 + r() * 0.5).toFixed(2)}"/>`;
+    }).join('');
+
+    return `<defs><linearGradient id="c4" x2="0" y2="1"><stop stop-color="#140a33"/><stop offset=".55" stop-color="#3d2470"/><stop offset="1" stop-color="#d4688a"/></linearGradient>
+    <linearGradient id="c5" x2="1" y2="0"><stop stop-color="#f1cfa0"/><stop offset="1" stop-color="#b9806a"/></linearGradient>
+    <linearGradient id="c6" x2="0" y2="1"><stop stop-color="#f7dcae"/><stop offset="1" stop-color="#d79b76"/></linearGradient>
+    <linearGradient id="c7" x2="0" y2="1"><stop stop-color="#3b3a86"/><stop offset="1" stop-color="#121640"/></linearGradient>
+    <radialGradient id="a4"><stop stop-color="#ffd890" stop-opacity=".55"/><stop offset="1" stop-color="#ffd890" stop-opacity="0"/></radialGradient></defs>
+    <rect width="1200" height="800" fill="url(#c4)"/>${stelle(r, 70)}
+    <g class="fermi">${scoppio(230, 200, 100, '#ffd35a')}${scoppio(950, 170, 125, '#ff6fa5')}${scoppio(610, 130, 70, '#8fe3ff')}</g>
+    ${case_}${nicola}
+    <rect y="686" width="1200" height="20" rx="8" fill="#8d6a72"/><rect y="700" width="1200" height="100" fill="url(#c7)"/>
+    ${riflessi}${margherita}
+    <path d="M0 756H1200V800H0Z" fill="#4b3a5c"/><rect y="750" width="1200" height="14" rx="7" fill="#c7a6a8"/>
+    ${[130, 420, 642, 960, 1110].map(lampione).join('')}`;
   },
 };
 
@@ -136,7 +186,7 @@ export const volo = (id) => (id !== 'natale' ? '' : `<div class="volo-cielo" ari
 export function Particelle(canvas) {
   const cx = canvas.getContext('2d');
   const fermo = matchMedia('(prefers-reduced-motion: reduce)');
-  let tipo = 'neve', L = 0, A = 0, pezzi = [], coriandoli = [], id = 0, prima = 0, prossimo = 0;
+  let tipo = 'neve', L = 0, A = 0, pezzi = [], razzi = [], coriandoli = [], id = 0, prima = 0, prossimo = 0;
   const c = Math.random;
 
   function misura() {
@@ -148,6 +198,7 @@ export function Particelle(canvas) {
   }
   function semina() {
     pezzi = [];
+    razzi = [];
     if (tipo === 'neve') for (let i = 0; i < Math.min(90, L / 9); i++) pezzi.push({ x: c() * L, y: c() * A, r: 1 + c() * 2.6, v: 18 + c() * 34, f: c() * 6 });
     if (tipo === 'luci') {
       const n = Math.max(12, Math.round(L / 46));
@@ -184,14 +235,30 @@ export function Particelle(canvas) {
       }
       cx.globalAlpha = 1;
     } else if (tipo === 'fuochi') {
+      // Ogni tanto parte un razzo dalla città; in cima esplode.
       if (t > prossimo) {
-        prossimo = t + 1300 + c() * 1800;
-        scoppio(L * (0.1 + c() * 0.8), A * (0.08 + c() * 0.3), ['#ffd35a', '#ff6fa5', '#8fe3ff', '#fff'][(c() * 4) | 0], 30, 110);
+        prossimo = t + 700 + c() * 1100;
+        const x = L * (0.12 + c() * 0.76), y = A * 0.74, meta = A * (0.08 + c() * 0.28);
+        razzi.push({ x, y, meta, vx: (c() - 0.5) * 40, vy: -(y - meta) / (0.9 + c() * 0.4), c: ['#ffd35a', '#ff6fa5', '#8fe3ff', '#9dff9d', '#fff'][(c() * 5) | 0] });
       }
+      cx.lineCap = 'round';
+      razzi = razzi.filter((p) => {
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        cx.strokeStyle = p.c; cx.lineWidth = 2.5;
+        cx.globalAlpha = 0.5; cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x - p.vx * 0.09, p.y - p.vy * 0.09); cx.stroke();
+        cx.globalAlpha = 1; cx.fillStyle = '#fff'; cx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
+        if (p.y > p.meta) return true;
+        const forza = Math.min(190, Math.max(90, L * 0.15));
+        scoppio(p.x, p.y, p.c, 44, forza);
+        scoppio(p.x, p.y, '#fff2c0', 18, forza * 0.5);
+        return false;
+      });
       pezzi = pezzi.filter((p) => (p.t += dt) < p.d);
       for (const p of pezzi) {
-        p.vy += 45 * dt; p.vx *= 0.985; p.x += p.vx * dt; p.y += p.vy * dt;
-        cx.globalAlpha = 1 - p.t / p.d; cx.fillStyle = p.c; cx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
+        const px = p.x, py = p.y;
+        p.vy += 55 * dt; p.vx *= 0.975; p.vy *= 0.975; p.x += p.vx * dt; p.y += p.vy * dt;
+        cx.globalAlpha = 1 - p.t / p.d; cx.strokeStyle = p.c; cx.lineWidth = 2.5;
+        cx.beginPath(); cx.moveTo(px - (p.x - px) * 2, py - (p.y - py) * 2); cx.lineTo(p.x, p.y); cx.stroke();
       }
       cx.globalAlpha = 1;
     }

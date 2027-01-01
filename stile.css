@@ -30,6 +30,8 @@ body{margin:0;background:var(--fondo);color:var(--ink);font:500 16px/1.45 Figtre
 #sfondo .volo-slitta{width:28%;height:auto;animation:dondola 2.4s ease-in-out infinite alternate}
 @keyframes corsa{0%{transform:translateX(-30%)}65%,100%{transform:translateX(105%)}}
 @keyframes dondola{from{transform:translateY(-6%) rotate(-2deg)}to{transform:translateY(8%) rotate(1deg)}}
+/* con i fuochi animati quelli disegnati si tolgono, per non averli doppi */
+@media(prefers-reduced-motion:no-preference){#sfondo .fermi{display:none}}
 /* schermo stretto: la luna si sposta verso il centro per restare in vista */
 @media(max-aspect-ratio:3/4){#sfondo .luna{transform:translateX(-250px)}#sfondo .volo-slitta{width:23%}}
 /* il titolo resta leggibile anche quando passano la luna e la slitta */
