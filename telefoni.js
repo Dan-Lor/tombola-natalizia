@@ -131,6 +131,7 @@ export function Telefoni(ctx) {
       if (tel?.codice !== codice) return;
       const prima = JSON.stringify(righe);
       righe = r;
+      rinomina();
       if (JSON.stringify(righe) !== prima) disegna();
     } catch (err) {
       if (err.message === 'partita_non_trovata' && tel?.codice === codice) persa();
@@ -144,14 +145,27 @@ export function Telefoni(ctx) {
     canale = ascolta(tel.codice, { iscritti: leggi }, leggi);
   }
 
-  function nomeLibero(nome) {
-    const usato = (n) => p.partecipanti.some((g) => g.nome.toLowerCase() === n.toLowerCase());
+  // Un nome nuovo chiesto dal telefono si applica una volta sola.
+  function rinomina() {
+    let cambiati = false;
+    for (const r of righe) {
+      const g = p.partecipanti.find((x) => x.id === r.id && x.telefono);
+      if (!g || !r.chiesto || r.chiesto === g.chiesto) continue;
+      g.nome = nomeLibero(r.chiesto, g);
+      g.chiesto = r.chiesto;
+      cambiati = true;
+    }
+    if (cambiati) { ctx.cambiato(); disegna(); }
+  }
+
+  function nomeLibero(nome, io) {
+    const usato = (n) => p.partecipanti.some((g) => g !== io && g.nome.toLowerCase() === n.toLowerCase());
     let n = nome;
     for (let i = 2; usato(n); i++) n = `${nome.slice(0, 19)} (${i})`;
     return n;
   }
   function accetta(r) {
-    p.partecipanti.push({ id: r.id, nome: nomeLibero(r.nome), cartelle: r.richieste, telefono: true });
+    p.partecipanti.push({ id: r.id, nome: nomeLibero(r.nome), cartelle: r.richieste, telefono: true, chiesto: r.chiesto });
     ctx.cambiato();
     disegna();
   }
@@ -165,6 +179,27 @@ export function Telefoni(ctx) {
     if (!tel || !g.telefono) return;
     tel.rifiutati.push({ id: g.id, nome: g.nome });
     ricorda();
+  }
+
+  // ---------- cambio di cartelle ----------
+
+  // Solo prima del primo numero. La richiesta vive sul server finché non si risponde.
+  function cambiCartelle() {
+    if (!tel || p.fase !== 'preparazione' || p.estratti.length) return [];
+    return righe.flatMap((r) => {
+      const g = p.partecipanti.find((x) => x.id === r.id && x.telefono);
+      return g && r.esito === 'accettata' && r.chieste && r.chieste !== g.cartelle ? [{ r, g, n: r.chieste }] : [];
+    });
+  }
+  async function rispondi({ r, g, n }, si) {
+    const { codice, segreto } = tel;
+    r.chieste = null;
+    if (si) { g.cartelle = n; ctx.cambiato(); }
+    disegna();
+    try {
+      if (si) await invia(); // prima le cartelle nuove, poi la richiesta si chiude
+      await chiama('chiudi_richiesta', { codice, segreto, id: g.id, cartelle: n });
+    } catch { /* se resta aperta, ricompare alla prossima lettura */ }
   }
 
   // ---------- QR ----------
@@ -215,8 +250,9 @@ export function Telefoni(ctx) {
   const quante = (n) => (n === 1 ? '1 cartella' : `${n} cartelle`);
 
   function disegnaPulsanti() {
-    const n = inAttesa().length;
+    const n = inAttesa().length, m = cambiCartelle().length;
     const testo = !tel ? 'Fai entrare con il telefono'
+      : m ? (n + m === 1 ? '1 richiesta da confermare' : `${n + m} richieste da confermare`)
       : n ? (n === 1 ? '1 persona vuole entrare' : `${n} persone vogliono entrare`) : 'Mostra il QR';
     $('telefoni').textContent = testo;
     $('menu-telefoni').textContent = tel ? testo : 'Telefoni (QR)';
@@ -226,7 +262,7 @@ export function Telefoni(ctx) {
     disegnaPulsanti();
     if (!tel || !$('d-telefoni').open) return;
     const iniziata = p.estratti.length > 0;
-    const attesa = inAttesa();
+    const attesa = inAttesa(), cambi = cambiCartelle();
     $('dt-attesa').replaceChildren(...attesa.map((r) => el('li', {},
       el('span', { class: 'chi' }, el('b', {}, r.nome),
         el('small', {}, `${quante(r.richieste)}, ${euro(r.richieste * p.prezzo)} da incassare`),
@@ -234,8 +270,16 @@ export function Telefoni(ctx) {
           ? el('small', {}, `C'è già: entrerà come ${nomeLibero(r.nome)}`) : null),
       el('button', { type: 'button', class: 'secondario', 'aria-label': `No a ${r.nome}`, onclick: () => rifiuta(r) }, 'No'),
       iniziata ? el('small', { class: 'dopo' }, 'Entra nella prossima partita')
-        : el('button', { type: 'button', class: 'primario', 'aria-label': `Accetta ${r.nome}`, onclick: () => accetta(r) }, 'Accetta'))));
-    $('dt-nessuno').hidden = attesa.length > 0;
+        : el('button', { type: 'button', class: 'primario', 'aria-label': `Accetta ${r.nome}`, onclick: () => accetta(r) }, 'Accetta'))),
+    ...cambi.map((c) => {
+      const soldi = (c.n - c.g.cartelle) * p.prezzo;
+      return el('li', {},
+        el('span', { class: 'chi' }, el('b', {}, c.g.nome), el('small', {}, `vuole ${quante(c.n)}, ora ne ha ${c.g.cartelle}`),
+          el('small', {}, soldi > 0 ? `${euro(soldi)} da incassare` : `${euro(-soldi)} da restituire`)),
+        el('button', { type: 'button', class: 'secondario', 'aria-label': `No al cambio di ${c.g.nome}`, onclick: () => rispondi(c, false) }, 'No'),
+        el('button', { type: 'button', class: 'primario', 'aria-label': `Conferma le cartelle di ${c.g.nome}`, onclick: () => rispondi(c, true) }, 'Accetta'));
+    }));
+    $('dt-nessuno').hidden = attesa.length + cambi.length > 0;
     $('dt-titolo-giocano').textContent = `Giocano in ${p.partecipanti.length}`;
     $('dt-giocano').replaceChildren(...p.partecipanti.map((g) => el('li', {},
       el('span', { class: 'chi' }, el('b', {}, g.nome), el('small', {}, `${quante(g.cartelle)} ${g.telefono ? 'sul telefono' : 'di carta'}`)),
