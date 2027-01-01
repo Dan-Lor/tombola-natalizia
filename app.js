@@ -177,8 +177,12 @@ function disegnaTabellone() {
   num.textContent = ultimo ?? 'Pronti a estrarre';
   disegnaPalco();
 }
-function disegnaPalco() {
+// I tre numeri prima di quello grande.
+function disegnaUltimi() {
   $('ultimi').replaceChildren(...p.estratti.slice(-4, -1).reverse().map((n) => el('span', {}, String(n))));
+}
+function disegnaPalco() {
+  disegnaUltimi();
   const n = p.estratti.length;
   $('conto').replaceChildren(`${n} su 90`, el('small', {}, n === 90 ? 'Tutti usciti' : n === 1 ? 'uscito' : 'usciti'));
   disegnaComandi();
@@ -202,6 +206,7 @@ async function estrai() {
     inGiro = true;
     const n = G.estrai(p);
     salva(); // salvato subito: ricaricare la pagina non fa perdere il numero
+    disegnaUltimi(); // il numero di prima lascia il palco: va subito in elenco
     const num = $('numero');
     document.querySelector('#tabellone .ultimo')?.classList.remove('ultimo');
     if (!calmo.matches) {
@@ -354,9 +359,10 @@ let scelti = new Set(), premioAperto = null;
 function apriPremio(x) {
   if (occupato) return;
   if (auto) metti(true);
-  // Il tombolino è la consolazione per chi fa tombola per secondo.
-  if (x.id === 'tombolino' && !G.assegnato(p, 'tombola')) {
-    $('suggerimento').textContent = 'Il tombolino va a chi fa tombola per secondo: assegna prima la tombola.';
+  // I premi attivi si assegnano in ordine. Quelli già assegnati si possono correggere.
+  const prima = G.premioInGioco(p);
+  if (!G.assegnato(p, x.id) && prima && prima.id !== x.id) {
+    $('suggerimento').textContent = `I premi si assegnano in ordine. Ora tocca a: ${prima.nome}.`;
     return;
   }
   premioAperto = x;
