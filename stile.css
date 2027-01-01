@@ -4,6 +4,8 @@
 /* Un tema = fondo, pannelli, caselle, accento. L'oro resta uguale per tutti. */
 :root{
   color-scheme:dark;
+  /* Nell'app installata la barra di stato di iOS copre e sfuma ciò che sta in cima: si parte più in basso. */
+  --sopra:calc(env(safe-area-inset-top,0px) + 20px);
   --fondo:#0d1f45;--pannello:#12295af2;--casella:#0a1938;--spento:#8ea3d0;--accento:#d8303c;--accento-ink:#fff;
   --ink:#fff8e8;--tenue:#c9d3ee;--bordo:#ffffff24;
   --oro:#f6c945;--oro-chiaro:#fff0ae;--oro-scuro:#b9780f;--oro-ink:#3a2200;
@@ -20,7 +22,7 @@ body{margin:0;background:var(--fondo);color:var(--ink);font:500 16px/1.45 Figtre
 #sfondo,#particelle{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #sfondo{background:var(--fondo)}
 #sfondo svg{width:100%;height:100%;display:block}
-main{position:relative;z-index:1;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+main{position:relative;z-index:1;padding:var(--sopra) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 h1,h2,h3,p,ul,ol{margin:0;padding:0}
 ul,ol{list-style:none}
 h1{font:400 clamp(38px,8vw,60px)/1.05 Abril,Georgia,serif;color:var(--oro-chiaro);text-wrap:balance}
@@ -143,7 +145,7 @@ nav button{padding-inline:8px}
 @media(max-width:420px){nav button{padding-inline:4px;font-size:15px}}
 /* tablet in orizzontale, computer e TV: tutto in una schermata */
 @media(min-width:900px) and (orientation:landscape){
-  #gioco{height:100%;min-height:0;grid-template:"p a" minmax(0,30fr) "t a" minmax(0,66fr) "t n" auto/minmax(0,1fr) clamp(250px,25vw,460px);gap:1.6vh 1.6vw;padding:max(1.6vh,env(safe-area-inset-top)) 1.6vw 1.6vh}
+  #gioco{height:100%;min-height:0;grid-template:"p a" minmax(0,30fr) "t a" minmax(0,66fr) "t n" auto/minmax(0,1fr) clamp(250px,25vw,460px);gap:1.6vh 1.6vw;padding:var(--sopra) 1.6vw 1.6vh}
   #palco{grid-area:p;height:auto}
   #numero{font-size:min(29vh,22vw)}
   #ultimi{grid-auto-flow:column;top:auto;bottom:0}
@@ -167,7 +169,7 @@ nav button{padding-inline:8px}
 .volo{position:fixed;z-index:5;left:0;top:0;pointer-events:none;font:400 100px/.9 Abril,Georgia,serif;font-variant-numeric:lining-nums;background:var(--metallo);-webkit-background-clip:text;background-clip:text;color:transparent;padding:0 .08em;white-space:nowrap;transform-origin:0 0}
 
 /* ---------- fine ---------- */
-#fine{max-width:620px;margin:auto;text-align:center;padding-top:max(8vh,env(safe-area-inset-top))}
+#fine{max-width:620px;margin:auto;text-align:center;padding-top:max(8vh,var(--sopra))}
 #fine-sotto{font-size:18px;margin:8px 0 22px}
 #classifica{background:var(--pannello);border-radius:20px;padding:8px 20px;text-align:left}
 #classifica li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;font-weight:700;font-size:18px}
@@ -175,7 +177,7 @@ nav button{padding-inline:8px}
 #classifica b{flex:none;font:400 28px/1 Abril,Georgia,serif;color:var(--oro);white-space:nowrap}
 
 /* ---------- finestre ---------- */
-dialog{width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:0;border-radius:22px;padding:22px;background:var(--fondo);color:var(--ink);box-shadow:0 0 0 1px var(--bordo),0 20px 60px #0008}
+dialog{width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 2 * var(--sopra));overflow:auto;border:0;border-radius:22px;padding:22px;background:var(--fondo);color:var(--ink);box-shadow:0 0 0 1px var(--bordo),0 20px 60px #0008}
 dialog::backdrop{background:#000a}
 #dp-testo{color:var(--tenue);margin-top:4px}
 #dp-scelte{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:14px}
@@ -191,8 +193,8 @@ dialog::backdrop{background:#000a}
 #dp-trovati{font-weight:700;color:var(--oro-chiaro)}
 #non-aggiornati{position:absolute;bottom:0;right:0;background:var(--casella);border-radius:12px;padding:4px 10px;font-size:14px}
 #suggerimento button{background:none;color:inherit;padding:0;text-align:left;width:100%}
-#d-telefoni{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-#d-telefoni[open]{display:grid;gap:20px;align-content:start}
+#d-telefoni{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:calc(var(--sopra) + 12px) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#d-telefoni[open]{display:grid;gap:20px;align-content:safe center}
 .dt-qr{text-align:center}
 .dt-qr h2{font-size:34px;color:var(--oro-chiaro)}
 #dt-codice{color:var(--oro);font-size:28px;letter-spacing:.12em}
@@ -208,7 +210,7 @@ dialog::backdrop{background:#000a}
 #d-telefoni .dopo{max-width:130px}
 @media(min-width:800px){
   #d-telefoni[open]{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
-  .dt-elenchi{align-self:start}
+  .dt-elenchi{align-self:center}
 }
 
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
