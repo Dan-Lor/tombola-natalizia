@@ -17,6 +17,7 @@ create table public.iscrizioni (
   codice    text not null references public.partite on delete cascade,
   chiave    bytea not null,
   nome      text not null,
+  nome_chiesto text,                         -- nome nuovo chiesto dal telefono
   richieste integer not null,
   esito     text not null default 'attesa' check (esito in ('attesa', 'accettata', 'rifiutata')),
   cartelle  integer not null default 0,      -- quante ne ha confermate chi conduce
@@ -105,7 +106,7 @@ create function public.leggi_iscritti(codice text, segreto text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
   perform privato.controlla($1, $2);
-  return coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'nome', i.nome, 'richieste', i.richieste, 'esito', i.esito) order by i.creata, i.id)
+  return coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'nome', i.nome, 'richieste', i.richieste, 'esito', i.esito, 'chiesto', i.nome_chiesto) order by i.creata, i.id)
     from public.iscrizioni i where i.codice = $1), '[]');
 end $$;
 
@@ -161,6 +162,19 @@ begin
     'tu', jsonb_build_object('id', i.id, 'nome', i.nome, 'esito', i.esito, 'richieste', i.richieste, 'cartelle', i.cartelle, 'carte', i.carte));
 end $$;
 
+-- Il telefono chiede un nome nuovo. In attesa vale subito; dopo, lo applica il cartellone
+-- (che evita i doppioni) e lo ripubblica.
+create function public.cambia_nome(codice text, id uuid, chiave text, nome text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare n text := privato.nome_pulito($4);
+begin
+  update public.iscrizioni i
+     set nome_chiesto = n, nome = case when i.esito = 'attesa' then n else i.nome end
+   where i.id = $2 and i.codice = $1 and i.chiave = privato.impronta($3) and i.esito <> 'rifiutata';
+  if not found then raise exception 'iscrizione_non_trovata'; end if;
+  perform privato.avvisa($1, 'iscritti');
+end $$;
+
 -- ---------- battito, per non far andare in pausa il progetto gratuito ----------
 
 -- Una riga sola, leggibile da tutti e senza dati: il controllo periodico deve leggere
@@ -188,6 +202,8 @@ end $$;
 
 revoke execute on all functions in schema privato from public, anon, authenticated;
 revoke execute on function public.crea_partita(), public.pubblica(text, text, jsonb, jsonb), public.leggi_iscritti(text, text),
-  public.qr_personale(text, text, text, uuid), public.iscriviti(text, text, integer), public.leggi_partita(text, uuid, text, integer), public.batti() from public, authenticated;
+  public.qr_personale(text, text, text, uuid), public.iscriviti(text, text, integer), public.leggi_partita(text, uuid, text, integer), public.batti(),
+  public.cambia_nome(text, uuid, text, text) from public, authenticated;
 grant execute on function public.crea_partita(), public.pubblica(text, text, jsonb, jsonb), public.leggi_iscritti(text, text),
-  public.qr_personale(text, text, text, uuid), public.iscriviti(text, text, integer), public.leggi_partita(text, uuid, text, integer), public.batti() to anon;
+  public.qr_personale(text, text, text, uuid), public.iscriviti(text, text, integer), public.leggi_partita(text, uuid, text, integer), public.batti(),
+  public.cambia_nome(text, uuid, text, text) to anon;

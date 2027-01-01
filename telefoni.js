@@ -131,6 +131,7 @@ export function Telefoni(ctx) {
       if (tel?.codice !== codice) return;
       const prima = JSON.stringify(righe);
       righe = r;
+      rinomina();
       if (JSON.stringify(righe) !== prima) disegna();
     } catch (err) {
       if (err.message === 'partita_non_trovata' && tel?.codice === codice) persa();
@@ -144,14 +145,27 @@ export function Telefoni(ctx) {
     canale = ascolta(tel.codice, { iscritti: leggi }, leggi);
   }
 
-  function nomeLibero(nome) {
-    const usato = (n) => p.partecipanti.some((g) => g.nome.toLowerCase() === n.toLowerCase());
+  // Un nome nuovo chiesto dal telefono si applica una volta sola.
+  function rinomina() {
+    let cambiati = false;
+    for (const r of righe) {
+      const g = p.partecipanti.find((x) => x.id === r.id && x.telefono);
+      if (!g || !r.chiesto || r.chiesto === g.chiesto) continue;
+      g.nome = nomeLibero(r.chiesto, g);
+      g.chiesto = r.chiesto;
+      cambiati = true;
+    }
+    if (cambiati) { ctx.cambiato(); disegna(); }
+  }
+
+  function nomeLibero(nome, io) {
+    const usato = (n) => p.partecipanti.some((g) => g !== io && g.nome.toLowerCase() === n.toLowerCase());
     let n = nome;
     for (let i = 2; usato(n); i++) n = `${nome.slice(0, 19)} (${i})`;
     return n;
   }
   function accetta(r) {
-    p.partecipanti.push({ id: r.id, nome: nomeLibero(r.nome), cartelle: r.richieste, telefono: true });
+    p.partecipanti.push({ id: r.id, nome: nomeLibero(r.nome), cartelle: r.richieste, telefono: true, chiesto: r.chiesto });
     ctx.cambiato();
     disegna();
   }

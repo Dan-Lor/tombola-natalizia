@@ -142,16 +142,55 @@ function mostra(chiave, costruisci, aggiorna) {
     vista = chiave;
     firmaCarte = '';
     $('d-usciti')?.close();
+    $('d-nome')?.close();
     $('vista').replaceChildren(...costruisci());
     scrollTo(0, 0);
   }
   aggiorna?.();
 }
+// ---------- il proprio nome ----------
+
+const bottoneNome = () => el('button', { type: 'button', id: 'cambia-nome', class: 'secondario', onclick: apriNome }, 'Cambia nome');
+function apriNome() {
+  const campo = el('input', { id: 'nuovo-nome', maxlength: 24, autocomplete: 'nickname', enterkeyhint: 'done', value: dati.tu.nome });
+  const errore = el('p', { class: 'errore', role: 'alert' });
+  const invio = el('button', { class: 'primario' }, 'Salva');
+  const d = el('dialog', { id: 'd-nome', 'aria-label': 'Cambia nome', onclose: () => d.remove() },
+    el('form', { class: 'stretto', onsubmit: async (e) => {
+      e.preventDefault();
+      const nome = campo.value.trim();
+      if (!nome) return campo.focus();
+      invio.disabled = true;
+      errore.textContent = '';
+      try {
+        const { codice, id, chiave } = io;
+        await chiama('cambia_nome', { codice, id, chiave, nome });
+        d.close();
+        avvisa(dati?.tu.esito === 'attesa' ? 'Nome cambiato' : 'Fatto: il cartellone aggiorna il nome');
+        if (dati) dati.versione = -1; // rilegge tutto, anche se il cartellone non ha pubblicato
+        leggi();
+      } catch (err) {
+        errore.textContent = ERRORI[err.message] || 'Non riesco a collegarmi. Controlla la rete e riprova.';
+        invio.disabled = false;
+      }
+    } },
+    el('h2', {}, 'Il tuo nome'), el('label', { class: 'campo' }, 'Come vuoi comparire', campo), errore,
+    el('div', { class: 'azioni' }, el('button', { type: 'button', class: 'secondario', onclick: () => d.close() }, 'Annulla'), invio)));
+  document.body.append(d);
+  d.showModal();
+}
+
 const testata = (titolo, testo) => el('header', {}, el('h1', {}, titolo), testo ? el('p', {}, testo) : null);
 const schermata = (titolo, testo, ...altro) => () => [el('div', { class: 'stretto' }, testata(titolo, testo), ...altro)];
 const quante = (n) => (n === 1 ? '1 cartella' : `${n} cartelle`);
 
 function disegna() {
+  schermo();
+  const tu = dati?.tu;
+  // Il pulsante c'è quando si è dentro la partita.
+  $('cambia-nome')?.toggleAttribute('hidden', !tu || tu.esito === 'rifiutata');
+}
+function schermo() {
   const s = dati?.stato, tu = dati?.tu;
   if (!io.codice) return mostra('codice', chiediCodice);
   if (guaio === 'partita_non_trovata' || s?.fase === 'chiusa' || (!io.id && partita?.fase === 'chiusa')) {
@@ -172,13 +211,13 @@ function disegna() {
   }
   if (tu.esito === 'attesa') {
     const testo = `Hai chiesto ${quante(tu.richieste)}.`;
-    return mostra(`attesa ${s.fase} ${s.prezzo}`, schermata(`Aspetta un attimo, ${tu.nome}`, testo,
+    return mostra(`attesa ${s.fase} ${s.prezzo} ${tu.nome}`, schermata(`Aspetta un attimo, ${tu.nome}`, testo,
       el('section', {}, el('p', {}, 'Dai ', el('b', { class: 'grande' }, euro(tu.richieste * s.prezzo)), ' a chi tiene il banco.')),
-      s.fase === 'gioco' ? el('p', {}, 'La partita è già iniziata, entri nella prossima.') : null));
+      s.fase === 'gioco' ? el('p', {}, 'La partita è già iniziata, entri nella prossima.') : null, bottoneNome()));
   }
-  if (s.fase === 'fine') return mostra(`fine ${JSON.stringify(s.premi)}`, () => fine(s, tu));
+  if (s.fase === 'fine') return mostra(`fine ${JSON.stringify([tu.nome, s.premi])}`, () => fine(s, tu));
   if (s.fase === 'gioco' && tu.carte?.length) return mostra(`gioco ${s.giro}`, gioco, aggiornaGioco);
-  if (s.fase === 'gioco') return mostra('prossima', schermata(`Ci sei, ${tu.nome}!`, 'La partita è già iniziata, entri nella prossima.'));
+  if (s.fase === 'gioco') return mostra(`prossima ${tu.nome}`, schermata(`Ci sei, ${tu.nome}!`, 'La partita è già iniziata, entri nella prossima.', bottoneNome()));
   return mostra(`ci-sei ${JSON.stringify([tu.nome, tu.cartelle, s.premi])}`, () => ciSei(s, tu));
 }
 
@@ -273,14 +312,14 @@ function ciSei(s, tu) {
   const riga = interruttore('auto', 'Segna i numeri in automatico', io.automatico, automatico);
   riga.className = 'riga riquadro';
   return schermata(`Ci sei, ${tu.nome}!`, `Hai ${quante(tu.cartelle)}. ${tu.cartelle === 1 ? 'Compare' : 'Compaiono'} qui appena si comincia.`,
-    el('section', {}, el('h2', {}, 'Si gioca per'), listaPremi(s.premi || [])), riga)();
+    el('section', {}, el('h2', {}, 'Si gioca per'), listaPremi(s.premi || [])), riga, bottoneNome())();
 }
 
 function fine(s, tu) {
   const vinto = (s.premi || []).flatMap((x) => x.vincitori).filter((g) => g.id === io.id).reduce((a, g) => a + g.importo, 0);
   return schermata('Buone feste!', vinto ? `Hai vinto in tutto ${euro(vinto)}, ${tu.nome}.` : `Questa volta niente, ${tu.nome}.`,
     el('section', {}, el('h2', {}, 'Premi'), listaPremi(s.premi || [], true)),
-    el('p', {}, 'Resta qui: se si rigioca entri da solo.'))();
+    el('p', {}, 'Resta qui: se si rigioca entri da solo.'), bottoneNome())();
 }
 
 // ---------- la partita ----------
@@ -302,6 +341,7 @@ function gioco() {
           if (si) { S.sblocca(); S.precarica(); } else S.zitto();
         }))),
     el('div', { id: 'cartelle' }),
+    bottoneNome(),
     el('dialog', { id: 'd-usciti', 'aria-label': 'Numeri usciti' }, el('h2', {}, 'Numeri usciti'), el('div', { id: 'griglia' }),
       el('div', { class: 'azioni' }, el('button', { class: 'primario', onclick: () => $('d-usciti').close() }, 'Chiudi'))),
   ];
