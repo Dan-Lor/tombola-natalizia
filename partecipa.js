@@ -1,7 +1,7 @@
 // L'app del telefono: legge la partita pubblicata dal cartellone. L'unica cosa
 // che scrive è l'iscrizione. I segni e le preferenze restano sul telefono.
 import { momento } from './gioco.js';
-import { TEMI, disegno, Particelle } from './sfondi.js';
+import { TEMI, disegno, volo, Particelle } from './sfondi.js';
 import * as S from './suoni.js';
 import { chiama, ascolta } from './rete.js';
 import { $, el, euro, elenco } from './dom.js';
@@ -130,7 +130,7 @@ function applicaTema(id) {
   tema = t.id;
   document.documentElement.dataset.tema = t.id;
   document.querySelector('meta[name=theme-color]').content = t.colore;
-  $('sfondo').innerHTML = disegno(t.id);
+  $('sfondo').innerHTML = disegno(t.id) + volo(t.id);
 }
 
 // ---------- schermate ----------

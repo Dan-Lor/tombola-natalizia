@@ -47,7 +47,7 @@ const DISEGNI = {
     }
     return `<defs><linearGradient id="c1" x2="0" y2="1"><stop stop-color="#0a1737"/><stop offset="1" stop-color="#2d4f97"/></linearGradient></defs>
     <rect width="1200" height="800" fill="url(#c1)"/>${stelle(r, 90)}
-    <circle cx="985" cy="130" r="58" fill="#fff3cf"/><circle cx="966" cy="116" r="10" fill="#ecdba9"/><circle cx="1004" cy="146" r="15" fill="#ecdba9"/><circle cx="1000" cy="104" r="6" fill="#ecdba9"/>
+    <g class="luna"><circle cx="985" cy="130" r="58" fill="#fff3cf"/><circle cx="966" cy="116" r="10" fill="#ecdba9"/><circle cx="1004" cy="146" r="15" fill="#ecdba9"/><circle cx="1000" cy="104" r="6" fill="#ecdba9"/></g>
     <path d="M0 610Q180 470 360 580T720 560T1200 540V800H0Z" fill="#355796"/><path d="M0 660Q240 560 480 640T960 610T1200 640V800H0Z" fill="#6f8ec6"/>
     ${case_}${pino(150, 752, 150, '#1f5f4c', '#174a3c', '#eef3ff')}${pino(640, 758, 180, '#1f5f4c', '#174a3c', '#eef3ff')}${pino(1060, 754, 150, '#1f5f4c', '#174a3c', '#eef3ff')}
     <path d="M0 735Q200 705 420 738T860 732T1200 726V800H0Z" fill="#eef3ff"/><path d="M0 772Q300 742 620 774T1200 762V800H0Z" fill="#cbd8f3"/>`;
@@ -113,6 +113,25 @@ export function disegno(id) {
   const svg = DISEGNI[id]().replace(/id="([ac]\d)"/g, `id="$1${k}"`).replace(/url\(#([ac]\d)\)/g, `url(#$1${k})`);
   return `<svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${svg}</svg>`;
 }
+
+// Babbo Natale sulla slitta che attraversa il cielo, davanti alla luna. Sta in un livello
+// a parte, allineato al disegno, così l'animazione non ridisegna tutto lo sfondo.
+const renna = (x, y, naso) => `<g transform="translate(${x} ${y})">
+  <path d="M8 30L-2 44M16 32L14 46M38 32L46 44M44 29L58 38" stroke="#6b4226" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <ellipse cx="25" cy="26" rx="21" ry="10" fill="#9a6337"/><path d="M4 22l-7-5 9 1z" fill="#f3e3c8"/>
+  <path d="M38 24L47 8l9 3-8 18z" fill="#9a6337"/><ellipse cx="55" cy="10" rx="11" ry="7" transform="rotate(18 55 10)" fill="#9a6337"/>
+  <path d="M50 4Q46-8 38-10M47-4l-7 1M53 3Q54-9 62-13M54-6l7 0" stroke="#e8cf9a" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+  <circle cx="56" cy="8" r="1.6" fill="#24140a"/><circle cx="65" cy="14" r="${naso ? 4 : 2.4}" fill="${naso ? '#ff4136' : '#4a2b1c'}"/></g>`;
+
+export const volo = (id) => (id !== 'natale' ? '' : `<div class="volo-cielo" aria-hidden="true"><div class="volo-corsa"><svg class="volo-slitta" viewBox="-6 -20 366 100">
+  <path d="M82 48Q150 62 190 40T262 38T318 30" stroke="#f6c945" stroke-width="2" fill="none"/>
+  <path d="M4 66Q8 76 22 76H80Q96 76 96 62" stroke="#f6c945" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M26 66v10M68 66v10" stroke="#f6c945" stroke-width="3"/>
+  <ellipse cx="22" cy="32" rx="17" ry="20" transform="rotate(-20 22 32)" fill="#8a5a33"/><path d="M20 12l-5-9M22 12l6-8" stroke="#e8cf9a" stroke-width="3" stroke-linecap="round"/>
+  <path d="M38 50Q36 24 55 22T72 50Z" fill="#d8303c"/><path d="M62 34l18 8" stroke="#d8303c" stroke-width="8" stroke-linecap="round"/><circle cx="81" cy="43" r="4" fill="#1f5f4c"/>
+  <circle cx="57" cy="16" r="9" fill="#f1c7a3"/><path d="M48 17Q49 34 60 31T67 18Q58 24 48 17Z" fill="#fff"/>
+  <path d="M47 12Q52-6 68 2L64 9Q58 6 56 11Z" fill="#d8303c"/><path d="M47 11Q57 6 67 12" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="69" cy="3" r="4" fill="#fff"/><circle cx="61" cy="15" r="1.4" fill="#24140a"/>
+  <path d="M2 38Q4 66 30 66H78Q94 66 94 48Q86 54 78 44H34Q24 30 2 38Z" fill="#b71f2c" stroke="#f6c945" stroke-width="3"/>
+  ${renna(130, 20)}${renna(205, 14)}${renna(282, 8, true)}</svg></div></div>`);
 
 export function Particelle(canvas) {
   const cx = canvas.getContext('2d');
