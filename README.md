@@ -43,3 +43,4 @@ Il codice è distribuito con [licenza MIT](LICENSE). Restano fuori, con la propr
 | `audio/` | Voce di elevenlabs.io, piano gratuito: solo uso non commerciale, con citazione (vedi `audio/LICENZA.txt`) |
 | `fonts/` | SIL Open Font License 1.1 |
 | `librerie/` | MIT, dei rispettivi autori (file `LICENZA-*.txt`) |
+| `icone/apuliatech.png` | Logo ApuliaTech, tutti i diritti riservati |
