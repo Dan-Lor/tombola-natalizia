@@ -212,7 +212,15 @@ async function estrai() {
     if (!calmo.matches) {
       num.className = 'gira';
       if (opz.effetti) S.effetti.rullo();
-      for (let i = 0; i < 9; i++) { num.textContent = 1 + G.casuale(90); await pausa(75); }
+      // Scorrono solo numeri non ancora usciti: quelli rimasti e quello appena estratto.
+      const giro = [n, ...G.rimasti(p)];
+      let visto = -1;
+      for (let i = 0; i < 9; i++) {
+        let k = G.casuale(giro.length);
+        if (k === visto) k = (k + 1) % giro.length; // mai due volte di fila, se ce n'è più d'uno
+        num.textContent = giro[(visto = k)];
+        await pausa(75);
+      }
     }
     num.textContent = n;
     num.className = 'esce';
