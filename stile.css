@@ -91,12 +91,12 @@ section{background:var(--pannello);border-radius:20px;padding:20px}
 .temi svg{display:block;width:100%;height:78px}
 .temi span{display:block;padding:8px 10px;font-size:15px}
 #preparazione footer{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));display:grid;gap:8px;text-align:center}
-#crediti{text-align:center;grid-column:1/-1;font-size:14px;color:var(--ink);text-shadow:0 0 6px var(--fondo),0 0 3px var(--fondo)}
+#crediti{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 5px;grid-column:1/-1;font-size:14px;color:var(--ink);text-shadow:0 1px 2px #000c,0 0 4px var(--fondo),0 0 8px var(--fondo),0 0 8px var(--fondo)}
+#crediti span{display:inline-flex;align-items:center;gap:.3em;white-space:nowrap}
 #crediti a{color:inherit}
-#firma{justify-self:center;display:flex;align-items:center;gap:10px;grid-column:1/-1;font-size:14px;background:#fff;color:#14224a;border-radius:14px;padding:4px 10px 4px 16px}
-/* il logo è blu scuro: la riga sta su una targhetta chiara */
-#firma a{display:flex;min-height:44px;align-items:center}
-#firma img{display:block;width:auto;height:48px}
+/* il logo è blu scuro: un alone chiaro lo stacca dallo sfondo */
+#crediti .logo{display:flex;align-items:center;min-height:44px}
+#crediti img{display:block;width:auto;height:44px;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px #fff)}
 #inizia{min-height:58px;font-size:20px;border-radius:16px;box-shadow:0 6px 0 var(--oro-scuro)}
 #avviso:not(:empty){background:var(--casella);border-radius:12px;padding:10px}
 @media(min-width:800px){
