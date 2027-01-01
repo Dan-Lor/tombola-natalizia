@@ -17,8 +17,8 @@ export function nuovaPartita() {
   return {
     versione: 1,
     fase: 'preparazione', // preparazione | gioco | fine
-    prezzo: 100,
-    arrotonda: EURO,
+    prezzo: 20,
+    passo: MONETA,
     partecipanti: [], // { id, nome, cartelle }
     cartelloneGioca: false,
     premi: {
@@ -70,9 +70,9 @@ export function giocatori(p) {
 export const cartelle = (p) => giocatori(p).reduce((s, g) => s + g.cartelle, 0);
 export const montepremi = (p) => cartelle(p) * p.prezzo;
 
-// Tagli di arrotondamento, in centesimi: solo euro interi, fino alle decine.
-export const EURO = 100;
-export const TAGLI = [1000, 500, 200, EURO];
+// Tagli di arrotondamento, in centesimi: decine di centesimi, mai centesimi singoli.
+export const MONETA = 10;
+export const TAGLI = [100, 50, 20, MONETA];
 
 // Ogni premio è arrotondato al taglio scelto e la tombola prende la differenza, così
 // la somma è sempre il montepremi. Se il taglio è troppo grosso e la tombola
@@ -87,19 +87,21 @@ export function premiBase(p) {
     importi.tombola = tot - altri.reduce((s, x) => s + importi[x.id], 0);
     return importi;
   };
-  for (const taglio of TAGLI.filter((t) => t <= p.arrotonda)) {
+  for (const taglio of TAGLI.filter((t) => t <= p.passo)) {
+    // Un premio che varrebbe meno di mezzo taglio verrebbe gonfiato: serve un taglio più fine.
+    if (taglio > MONETA && altri.some((x) => (tot * quota(p, x.id)) / 100 < taglio / 2)) continue;
     const importi = prova(taglio, (v) => Math.max(1, Math.round(v)));
     const minimo = maggiore ? Math.max(0, ...altri.map((x) => importi[x.id])) : taglio;
     if (importi.tombola >= minimo) return { importi, taglio };
   }
-  // Non basta un euro per premio: i premi più piccoli possono restare a zero.
-  return { importi: prova(EURO, Math.floor), taglio: EURO };
+  // Non bastano 10 centesimi per premio: i premi più piccoli possono restare a zero.
+  return { importi: prova(MONETA, Math.floor), taglio: MONETA };
 }
 
-// Parti il più possibile uguali, in euro interi. Solo se non c'è almeno un euro a
-// testa si scende a monete più piccole. Gli spiccioli del montepremi vanno al primo.
+// Parti il più possibile uguali, in monete da 10 centesimi. Solo se non ce n'è
+// almeno una a testa si va al centesimo. Gli spiccioli del montepremi vanno al primo.
 export function dividi(importo, quanti) {
-  const moneta = [EURO, 50, 10, 1].find((m) => importo >= m * quanti) || 1;
+  const moneta = [MONETA, 1].find((m) => importo >= m * quanti) || 1;
   const monete = Math.floor(importo / moneta);
   const base = Math.floor(monete / quanti);
   const inPiu = monete - base * quanti;
@@ -107,7 +109,7 @@ export function dividi(importo, quanti) {
 }
 
 // Importi definitivi e parte di ogni vincitore. Se un premio non si divide in parti
-// uguali di euro interi, la differenza va al premio ancora da assegnare: la tombola
+// uguali da 10 centesimi, la differenza va al premio ancora da assegnare: la tombola
 // oppure, se è già uscita, il tombolino. Le vincite si leggono in ordine di assegnazione.
 export function conti(p) {
   const { importi, taglio } = premiBase(p);
@@ -117,9 +119,9 @@ export function conti(p) {
     const n = p.vincite[id].length;
     const prima = fatti.slice(0, i + 1);
     const verso = ['tombola', 'tombolino'].find((x) => attivo(p, x) && !prima.includes(x));
-    let parte = Math.floor(importi[id] / n / EURO) * EURO;
-    // Meno di un euro a testa: lo completa la tombola, se non perde più di metà.
-    if (!parte && importi[id] && verso && EURO * n - importi[id] <= importi[verso] / 2) parte = EURO;
+    let parte = Math.floor(importi[id] / n / MONETA) * MONETA;
+    // Meno di 10 centesimi a testa: lo completa la tombola, se non perde più di metà.
+    if (!parte && importi[id] && verso && MONETA * n - importi[id] <= importi[verso] / 2) parte = MONETA;
     if (n > 1 && verso && parte) {
       importi[verso] += importi[id] - parte * n;
       importi[id] = parte * n;
