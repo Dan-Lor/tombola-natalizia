@@ -1,6 +1,6 @@
 -- Aggiunta per i premi fissi: chi non è ancora iscritto deve sapere come si gioca,
 -- quante cartelle può chiedere e che cosa si vince (senza i nomi di chi ha vinto).
--- Va applicata dopo cambia-nome.sql. Le app già aperte continuano a funzionare.
+-- Va applicata DOPO cambia-nome.sql. Le app già aperte continuano a funzionare.
 create or replace function public.leggi_partita(codice text, id uuid default null, chiave text default null, da integer default -1) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare p public.partite; i public.iscrizioni;
@@ -16,5 +16,5 @@ begin
   if not found then raise exception 'iscrizione_non_trovata'; end if;
   if p.versione = $4 then return jsonb_build_object('versione', p.versione); end if;
   return jsonb_build_object('versione', p.versione, 'stato', p.stato,
-    'tu', jsonb_build_object('id', i.id, 'nome', i.nome, 'esito', i.esito, 'richieste', i.richieste, 'cartelle', i.cartelle, 'carte', i.carte));
+    'tu', jsonb_build_object('id', i.id, 'nome', i.nome, 'esito', i.esito, 'richieste', i.richieste, 'cartelle', i.cartelle, 'carte', i.carte, 'chieste', i.cartelle_chieste));
 end $$;

@@ -210,16 +210,16 @@ function schermo() {
       el('button', { class: 'primario avanti', onclick: () => { chiede = true; disegna(); } }, 'Chiedi di nuovo')));
   }
   if (tu.esito === 'attesa') {
-    const testo = `Hai chiesto ${quante(gratis() ? Math.min(tu.richieste, massimo()) : tu.richieste)}.`;
-    return mostra(`attesa ${s.fase} ${s.modo} ${s.prezzo} ${tu.nome}`, schermata(`Aspetta un attimo, ${tu.nome}`, testo,
+    const testo = `Hai chiesto ${quante(Math.min(tu.richieste, massimo()))}.`;
+    return mostra(`attesa ${s.fase} ${s.modo} ${s.massimo} ${s.prezzo} ${tu.nome} ${tu.richieste}`, schermata(`Aspetta un attimo, ${tu.nome}`, testo,
       gratis() ? el('p', {}, 'Le cartelle sono gratis. Chi conduce ti fa entrare.')
         : el('section', {}, el('p', {}, 'Dai ', el('b', { class: 'grande' }, euro(tu.richieste * s.prezzo)), ' a chi tiene il banco.')),
-      s.fase === 'gioco' ? el('p', {}, 'La partita è già iniziata, entri nella prossima.') : null, bottoneNome()));
+      s.fase === 'gioco' ? el('p', {}, 'La partita è già iniziata, entri nella prossima.') : null, riquadroCartelle(s, tu), bottoneNome()));
   }
   if (s.fase === 'fine') return mostra(`fine ${JSON.stringify([tu.nome, s.premi])}`, () => fine(s, tu));
   if (s.fase === 'gioco' && tu.carte?.length) return mostra(`gioco ${s.giro}`, gioco, aggiornaGioco);
   if (s.fase === 'gioco') return mostra(`prossima ${tu.nome}`, schermata(`Ci sei, ${tu.nome}!`, 'La partita è già iniziata, entri nella prossima.', bottoneNome()));
-  return mostra(`ci-sei ${JSON.stringify([tu.nome, tu.cartelle, s.premi])}`, () => ciSei(s, tu));
+  return mostra(`ci-sei ${JSON.stringify([tu.nome, tu.cartelle, tu.chieste, s.prezzo, s.modo, s.massimo, s.estratti.length, s.premi])}`, () => ciSei(s, tu));
 }
 
 function chiediCodice() {
@@ -236,8 +236,25 @@ function chiediCodice() {
 const ERRORI = {
   nome_non_valido: 'Scrivi un nome di al massimo 24 lettere.',
   partita_piena: 'Ci sono già troppi telefoni in questa partita.',
+  partita_iniziata: 'La partita è già iniziata: le cartelle si cambiano alla prossima.',
 };
 let scelte = 1;
+
+// Il contatore delle cartelle (da 1 al massimo): chiama "cambia" a ogni variazione, anche subito.
+function contatore(iniziale, cambia, max = () => 12) {
+  let n = Math.min(max(), Math.max(1, iniziale));
+  const numero = el('output', { 'aria-live': 'polite' });
+  const meno = el('button', { type: 'button', 'aria-label': 'Una cartella in meno', onclick: () => porta(n - 1) }, '−');
+  const piu = el('button', { type: 'button', 'aria-label': 'Una cartella in più', onclick: () => porta(n + 1) }, '+');
+  function porta(x) {
+    n = Math.min(max(), Math.max(1, x));
+    numero.textContent = n;
+    meno.disabled = n === 1;
+    piu.disabled = n >= max();
+    cambia(n);
+  }
+  return { nodo: el('span', { class: 'passi' }, meno, numero, piu), avvia: () => porta(n) };
+}
 const prezzo = () => dati?.stato.prezzo ?? partita?.prezzo ?? 0;
 // Con i premi fissi le cartelle sono gratis, fino a un massimo a testa.
 const gratis = () => (dati?.stato.modo ?? partita?.modo) === 'fissi';
@@ -251,7 +268,8 @@ function iscrizione() {
   const nome = el('input', { id: 'nome', maxlength: 24, autocomplete: 'given-name', enterkeyhint: 'done', value: scritto || dati?.tu.nome || '' });
   const errore = el('p', { class: 'errore', role: 'alert' });
   const invio = el('button', { class: 'primario avanti' }, 'Chiedi le cartelle');
-  const cambia = (d) => { scelte = Math.min(massimo(), Math.max(1, scelte + d)); aggiornaTotale(); };
+  const conta = contatore(scelte, (n) => { scelte = n; scriviTotale(); }, massimo);
+  contaIscrizione = conta;
   return [el('form', { class: 'stretto', onsubmit: async (e) => {
     e.preventDefault();
     if (!nome.value.trim()) return nome.focus();
@@ -278,22 +296,58 @@ function iscrizione() {
     el('label', { class: 'campo' }, 'Il tuo nome', nome),
     el('div', { class: 'riga' },
       el('span', {}, el('b', {}, 'Cartelle'), el('small', { id: 'una' })),
-      el('span', { class: 'passi' },
-        el('button', { type: 'button', id: 'meno', 'aria-label': 'Una cartella in meno', onclick: () => cambia(-1) }, '−'),
-        el('output', { id: 'scelte', 'aria-live': 'polite' }),
-        el('button', { type: 'button', id: 'piu', 'aria-label': 'Una cartella in più', onclick: () => cambia(1) }, '+'))),
+      conta.nodo),
     gratis() ? null : el('p', { class: 'totale' }, 'Da dare a chi tiene il banco', el('b', { id: 'totale' }))),
   gratis() ? el('section', {}, el('h2', {}, 'Si vince'), el('div', { id: 'si-vince' })) : null,
   errore, invio)];
 }
+let contaIscrizione = null;
 function aggiornaTotale() {
-  scelte = Math.min(scelte, massimo());
-  $('scelte').textContent = scelte;
+  // Riporta il contatore entro il massimo del momento e riscrive il resto.
+  contaIscrizione.avvia();
+}
+function scriviTotale() {
   $('una').textContent = gratis() ? `Fino a ${massimo()} a testa` : `${euro(prezzo())} l'una`;
   if (gratis()) $('si-vince').replaceChildren(listaPremi(premiInPalio()));
   else $('totale').textContent = euro(scelte * prezzo());
-  $('meno').disabled = scelte === 1;
-  $('piu').disabled = scelte >= massimo();
+}
+
+// ---------- cambiare il numero di cartelle ----------
+
+// Si può finché non si estrae. Chi è già dentro aspetta la conferma di chi conduce.
+function riquadroCartelle(s, tu) {
+  const attesa = tu.esito === 'attesa';
+  // Chi conduce può averne date più del massimo: restano.
+  const ora = attesa ? Math.min(tu.richieste, massimo()) : tu.cartelle;
+  const inSospeso = !attesa && tu.chieste && tu.chieste !== tu.cartelle ? tu.chieste : null;
+  if (!attesa && (s.fase !== 'preparazione' || s.estratti.length)) return null;
+  const stato = el('p', { class: 'stato-cartelle', role: 'status' });
+  const errore = el('p', { class: 'errore', role: 'alert' });
+  let n = inSospeso || ora;
+  const invio = el('button', { type: 'button', class: 'primario', onclick: async () => {
+    invio.disabled = true;
+    errore.textContent = '';
+    try {
+      const { codice, id, chiave } = io;
+      await chiama('cambia_cartelle', { codice, id, chiave, cartelle: n });
+      if (dati) dati.versione = -1;
+      leggi();
+    } catch (err) {
+      errore.textContent = ERRORI[err.message] || 'Non riesco a collegarmi. Controlla la rete e riprova.';
+      invio.disabled = false;
+    }
+  } }, attesa ? 'Cambia la richiesta' : 'Chiedi il cambio');
+  const conta = contatore(n, (x) => {
+    n = x;
+    const diff = (x - ora) * s.prezzo;
+    invio.hidden = x === (inSospeso || ora);
+    invio.disabled = false;
+    stato.textContent = x !== (inSospeso || ora)
+      ? (gratis() ? (x === ora ? `Restano ${quante(ora)}.` : '') : attesa ? `In tutto ${euro(x * s.prezzo)}.` : x === ora ? `Restano ${quante(ora)}.` : diff > 0 ? `${euro(diff)} in più da dare al banco.` : `${euro(-diff)} da riavere dal banco.`)
+      : inSospeso ? `Hai chiesto ${quante(inSospeso)}: aspetta che chi conduce confermi.` : '';
+  }, () => Math.max(massimo(), ora));
+  conta.avvia();
+  return el('section', {}, el('div', { class: 'riga' }, el('b', {}, 'Le tue cartelle'), conta.nodo), stato, errore, invio);
 }
 
 function ricomincia() {
@@ -322,7 +376,7 @@ function ciSei(s, tu) {
   const riga = interruttore('auto', 'Segna i numeri in automatico', io.automatico, automatico);
   riga.className = 'riga riquadro';
   return schermata(`Ci sei, ${tu.nome}!`, `Hai ${quante(tu.cartelle)}. ${tu.cartelle === 1 ? 'Compare' : 'Compaiono'} qui appena si comincia.`,
-    el('section', {}, el('h2', {}, 'Si gioca per'), listaPremi(s.premi || [])), riga, bottoneNome())();
+    el('section', {}, el('h2', {}, 'Si gioca per'), listaPremi(s.premi || [])), riquadroCartelle(s, tu), riga, bottoneNome())();
 }
 
 function fine(s, tu) {

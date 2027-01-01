@@ -185,6 +185,30 @@ export function Telefoni(ctx) {
     ricorda();
   }
 
+  // ---------- cambio di cartelle ----------
+
+  // Solo prima del primo numero. La richiesta vive sul server finché non si risponde.
+  function cambiCartelle() {
+    if (!tel || p.fase !== 'preparazione' || p.estratti.length) return [];
+    return righe.flatMap((r) => {
+      const g = p.partecipanti.find((x) => x.id === r.id && x.telefono);
+      if (!g || r.esito !== 'accettata' || !r.chieste) return [];
+      // Con le cartelle gratis non si va oltre il massimo, salvo quelle già date.
+      const n = p.modo === 'fissi' ? Math.min(r.chieste, Math.max(p.massimo, g.cartelle)) : r.chieste;
+      return n === g.cartelle ? [] : [{ r, g, n, chiesta: r.chieste }];
+    });
+  }
+  async function rispondi({ r, g, n, chiesta }, si) {
+    const { codice, segreto } = tel;
+    r.chieste = null;
+    if (si) { g.cartelle = n; ctx.cambiato(); }
+    disegna();
+    try {
+      if (si) await invia(); // prima le cartelle nuove, poi la richiesta si chiude
+      await chiama('chiudi_richiesta', { codice, segreto, id: g.id, cartelle: chiesta });
+    } catch { /* se resta aperta, ricompare alla prossima lettura */ }
+  }
+
   // ---------- QR ----------
 
   // Il link che porta dritto nella partita, senza scrivere il codice.
@@ -233,8 +257,9 @@ export function Telefoni(ctx) {
   const quante = (n) => (n === 1 ? '1 cartella' : `${n} cartelle`);
 
   function disegnaPulsanti() {
-    const n = inAttesa().length;
+    const n = inAttesa().length, m = cambiCartelle().length;
     const testo = !tel ? 'Fai entrare con il telefono'
+      : m ? (n + m === 1 ? '1 richiesta da confermare' : `${n + m} richieste da confermare`)
       : n ? (n === 1 ? '1 persona vuole entrare' : `${n} persone vogliono entrare`) : 'Mostra il QR';
     $('telefoni').textContent = testo;
     $('menu-telefoni').textContent = tel ? testo : 'Telefoni (QR)';
@@ -244,7 +269,7 @@ export function Telefoni(ctx) {
     disegnaPulsanti();
     if (!tel || !$('d-telefoni').open) return;
     const iniziata = p.estratti.length > 0;
-    const attesa = inAttesa();
+    const attesa = inAttesa(), cambi = cambiCartelle();
     $('dt-attesa').replaceChildren(...attesa.map((r) => el('li', {},
       el('span', { class: 'chi' }, el('b', {}, r.nome),
         el('small', {}, p.modo === 'fissi' ? quante(quanteChiede(r)) : `${quante(r.richieste)}, ${euro(r.richieste * p.prezzo)} da incassare`),
@@ -252,8 +277,16 @@ export function Telefoni(ctx) {
           ? el('small', {}, `C'è già: entrerà come ${nomeLibero(r.nome)}`) : null),
       el('button', { type: 'button', class: 'secondario', 'aria-label': `No a ${r.nome}`, onclick: () => rifiuta(r) }, 'No'),
       iniziata ? el('small', { class: 'dopo' }, 'Entra nella prossima partita')
-        : el('button', { type: 'button', class: 'primario', 'aria-label': `Accetta ${r.nome}`, onclick: () => accetta(r) }, 'Accetta'))));
-    $('dt-nessuno').hidden = attesa.length > 0;
+        : el('button', { type: 'button', class: 'primario', 'aria-label': `Accetta ${r.nome}`, onclick: () => accetta(r) }, 'Accetta'))),
+    ...cambi.map((c) => {
+      const soldi = (c.n - c.g.cartelle) * p.prezzo;
+      return el('li', {},
+        el('span', { class: 'chi' }, el('b', {}, c.g.nome), el('small', {}, `vuole ${quante(c.n)}, ora ne ha ${c.g.cartelle}`),
+          p.modo === 'fissi' ? null : el('small', {}, soldi > 0 ? `${euro(soldi)} da incassare` : `${euro(-soldi)} da restituire`)),
+        el('button', { type: 'button', class: 'secondario', 'aria-label': `No al cambio di ${c.g.nome}`, onclick: () => rispondi(c, false) }, 'No'),
+        el('button', { type: 'button', class: 'primario', 'aria-label': `Conferma le cartelle di ${c.g.nome}`, onclick: () => rispondi(c, true) }, 'Accetta'));
+    }));
+    $('dt-nessuno').hidden = attesa.length + cambi.length > 0;
     $('dt-titolo-giocano').textContent = `Giocano in ${p.partecipanti.length}`;
     $('dt-giocano').replaceChildren(...p.partecipanti.map((g) => el('li', {},
       el('span', { class: 'chi' }, el('b', {}, g.nome), el('small', {}, `${quante(g.cartelle)} ${g.telefono ? 'sul telefono' : 'di carta'}`)),
