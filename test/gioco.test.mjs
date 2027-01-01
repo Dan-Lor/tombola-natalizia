@@ -44,9 +44,9 @@ test('alla tombola resta sempre almeno il 5%', () => {
 });
 
 test('vincita divisa senza perdere centesimi', () => {
-  assert.deepEqual(G.dividi(1000, 3), [400, 300, 300]);
-  assert.deepEqual(G.dividi(100, 3), [40, 30, 30]);
-  assert.deepEqual(G.dividi(550, 2), [350, 200]);
+  assert.deepEqual(G.dividi(1000, 3), [340, 330, 330]);
+  assert.deepEqual(G.dividi(20, 3), [7, 7, 6]);
+  assert.deepEqual(G.dividi(55, 2), [35, 20]);
 });
 
 test('90 numeri diversi, poi basta', () => {
@@ -86,41 +86,42 @@ test('riepilogo per persona', () => {
   const p = partita(20);
   p.partecipanti.push({ id: 'b', nome: 'B', cartelle: 0 });
   p.vincite = { ambo: ['a', 'b'], tombola: ['a'] };
-  assert.deepEqual(G.riepilogo(p).map((r) => [r.id, r.totale]), [['a', 800], ['b', 100]]);
+  assert.deepEqual(G.riepilogo(p).map((r) => [r.id, r.totale]), [['a', 850], ['b', 50]]);
 });
 
 test('premi arrotondati al taglio scelto', () => {
-  const p = partita(16); // 16 €
-  assert.deepEqual(G.importi(p), { ambo: 100, terno: 200, quaterna: 200, quintina: 300, tombolino: 200, tombola: 600 });
-  p.partecipanti[0].cartelle = 99;
+  const p = partita(16, 20); // 3,20 €
+  assert.deepEqual(G.importi(p), { ambo: 20, terno: 30, quaterna: 50, quintina: 60, tombolino: 30, tombola: 130 });
+  p.passo = 50;
+  assert.equal(G.premiBase(p).taglio, 20); // 50 centesimi è troppo per questo montepremi
   p.prezzo = 200;
-  p.arrotonda = 1000;
-  assert.deepEqual(G.importi(p), { ambo: 1000, terno: 2000, quaterna: 3000, quintina: 4000, tombolino: 2000, tombola: 7800 });
+  p.passo = 100;
+  assert.ok(Object.values(G.importi(p)).every((v) => v % 100 === 0));
 });
 
-test('più vincitori: parti uguali in euro interi, differenza alla tombola', () => {
-  const p = partita(50); // ambo 3 (arrotondato da 2,50), terno 5
+test('più vincitori: parti uguali da 10 centesimi, differenza alla tombola', () => {
+  const p = partita(25, 20); // 5 €, terno 0,50
   p.vincite = { terno: ['a', 'b', 'c'] };
   let c = G.conti(p);
-  assert.deepEqual(c.parti.terno, [100, 100, 100]);
-  assert.equal(c.importi.tombola, G.premiBase(p).importi.tombola + 200);
-  assert.equal(somma(c.importi), 5000);
+  assert.deepEqual(c.parti.terno, [10, 10, 10]);
+  assert.equal(c.importi.tombola, G.premiBase(p).importi.tombola + 20);
+  assert.equal(somma(c.importi), 500);
   p.vincite = { tombola: ['a', 'b', 'c'] }; // dopo la tombola la differenza va al tombolino
   c = G.conti(p);
   assert.equal(new Set(c.parti.tombola).size, 1);
-  assert.equal(somma(c.importi), 5000);
+  assert.equal(somma(c.importi), 500);
 });
 
 test('con qualsiasi vincita i conti tornano', () => {
   for (let giro = 0; giro < 4000; giro++) {
-    const p = partita(1 + G.casuale(99), [1, 30, 50, 100, 150, 200, 500][G.casuale(7)]);
-    p.arrotonda = G.TAGLI[G.casuale(4)];
+    const p = partita(1 + G.casuale(99), [5, 10, 20, 30, 50, 100, 200][G.casuale(7)]);
+    p.passo = G.TAGLI[G.casuale(4)];
     for (const id of Object.keys(p.premi)) p.premi[id].attivo = G.casuale(4) > 0;
     for (const x of G.premiAttivi(p)) if (G.casuale(5)) p.vincite[x.id] = Array.from({ length: 1 + G.casuale(5) }, (_, i) => `g${i}`);
     const c = G.conti(p);
     assert.equal(somma(c.importi), G.montepremi(p));
-    for (const [id, v] of Object.entries(G.premiBase(p).importi)) if (id !== 'tombola') assert.equal(v % 100, 0);
-    if (G.montepremi(p) % 100 === 0) assert.ok(Object.values(c.importi).every((v) => v % 100 === 0));
+    for (const [id, v] of Object.entries(G.premiBase(p).importi)) if (id !== 'tombola') assert.equal(v % 10, 0);
+    if (G.montepremi(p) % 10 === 0) assert.ok(Object.values(c.importi).every((v) => v % 10 === 0));
     assert.ok(Object.values(c.importi).every((v) => v >= 0), JSON.stringify([p, c]));
     for (const id of Object.keys(p.vincite)) assert.equal(somma(c.parti[id]), c.importi[id]);
   }
