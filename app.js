@@ -61,15 +61,34 @@ function mostra(fase) {
 const MODI = [
   { id: 'quote', nome: 'Montepremi', nota: 'Chi gioca paga le cartelle, i premi dipendono da quante se ne vendono' },
   { id: 'fissi', nome: 'Premi fissi', nota: 'Cartelle gratis, i premi li decidi tu' },
+  { id: 'finti', nome: 'Euro finti', nota: 'Ognuno ha un budget virtuale, niente soldi veri' },
 ];
 function scegliModo(id) {
   if (p.estratti.length || p.modo === id) return;
+  const prima = p.modo;
   p.modo = id;
+  // Con gli euro finti le cartelle si comprano: si parte da zero.
+  if (id === 'finti') for (const g of p.partecipanti) { apriConto(g); g.cartelle = 0; }
+  else if (prima === 'finti') for (const g of p.partecipanti) g.cartelle ||= 1;
   if (id === 'fissi') for (const g of p.partecipanti) if (g.telefono) g.cartelle = Math.min(g.cartelle, p.massimo);
   disegnaPreparazione();
   $(`modo-${id}`).focus();
 }
 $('modi').append(...MODI.map((m) => el('button', { type: 'button', id: `modo-${m.id}`, onclick: () => scegliModo(m.id) }, m.nome, el('small', {}, m.nota))));
+
+// Chi non ha ancora un conto in euro finti riceve il budget di partenza.
+const apriConto = (g, quanti = p.budget) => { if (g.ricevuti === undefined) G.ricarica(p, g.id, quanti); };
+const finti = () => p.modo === 'finti';
+
+// Il cartellone che gioca deve potersi pagare le sue sei cartelle.
+function contoBanco() {
+  if (!finti()) return true;
+  if (p.cartelloneGioca && !p.banco.ricevuti) G.ricarica(p, G.CARTELLONE, p.budget);
+  const basta = !p.banco.ricevuti || G.puoAvere(p, G.CARTELLONE) >= 6;
+  if (!basta && !p.estratti.length) p.cartelloneGioca = false;
+  return basta;
+}
+const comprato = () => p.partecipanti.some((g) => g.cartelle > 0);
 
 function disegnaModo() {
   const fissi = p.modo === 'fissi';
@@ -78,12 +97,49 @@ function disegnaModo() {
     $(`modo-${m.id}`).disabled = p.estratti.length > 0;
   }
   $('modo-bloccato').hidden = !p.estratti.length;
-  $('riga-prezzo').hidden = $('riga-arrotonda').hidden = $('montepremi').hidden = fissi;
+  $('riga-arrotonda').hidden = $('montepremi').hidden = fissi;
+  $('riga-prezzo').hidden = fissi || finti();
+  $('conti-finti').hidden = !finti();
   $('riga-massimo').hidden = $('da-preparare').hidden = !fissi;
   $('massimo').textContent = p.massimo;
   $('massimo-meno').disabled = p.massimo <= 1;
   $('massimo-piu').disabled = p.massimo >= 12;
+  const banco = contoBanco();
+  $('cartellone-gioca').checked = p.cartelloneGioca;
+  $('cartellone-gioca').disabled = !banco && !p.cartelloneGioca;
+  $('nota-banco').textContent = !finti() ? 'Vale come 6 cartelle di chi tiene il banco'
+    : !banco ? 'Non ha abbastanza euro finti per 6 cartelle'
+    : p.banco.ricevuti ? `Compra 6 cartelle. Restano ${euro(G.disponibile(p, G.CARTELLONE))} finti` : 'Compra 6 cartelle con il suo budget';
+  if (!finti()) return;
+  $('budget').textContent = euro(p.budget);
+  $('budget-meno').disabled = p.budget <= 100;
+  $('budget-piu').disabled = p.budget >= 5000;
+  $('costo').textContent = euro(p.prezzo);
+  $('costo-meno').disabled = comprato() || p.prezzo <= G.MONETA;
+  $('costo-piu').disabled = comprato() || p.prezzo >= 500;
+  $('nota-costo').textContent = comprato() ? 'Si cambia prima che qualcuno compri'
+    : `Con ${euro(p.budget)} finti, ${Math.floor(p.budget / p.prezzo)} cartelle`;
+  const quanti = p.partecipanti.filter((g) => g.cartelle > 0).length;
+  $('comprato').textContent = `${p.serata ? `Partita ${p.serata + 1} della serata. ` : ''}${p.partecipanti.length ? `Hanno comprato in ${quanti} su ${p.partecipanti.length}.` : ''}`;
 }
+$('budget-meno').onclick = () => { p.budget = Math.max(100, p.budget - 50); disegnaPartecipanti(); };
+$('budget-piu').onclick = () => { p.budget = Math.min(5000, p.budget + 50); disegnaPartecipanti(); };
+const cambiaCosto = (d) => { p.prezzo = Math.min(500, Math.max(G.MONETA, Math.round(p.prezzo / G.MONETA) * G.MONETA + d)); disegnaPartecipanti(); };
+$('costo-meno').onclick = () => cambiaCosto(-G.MONETA);
+$('costo-piu').onclick = () => cambiaCosto(G.MONETA);
+
+let daRicaricare = null;
+function apriRicarica(g) {
+  daRicaricare = g.id;
+  $('dr-titolo').textContent = `Ricarica ${g.nome}`;
+  $('d-ricarica').showModal();
+}
+$('dr-quanti').append(...[100, 200, 500].map((v) => el('button', { type: 'button', class: 'primario', onclick: () => {
+  G.ricarica(p, daRicaricare, v);
+  $('d-ricarica').close();
+  disegnaPartecipanti();
+} }, `+${euro(v)}`)));
+$('dr-chiudi').onclick = () => $('d-ricarica').close();
 function cambiaMassimo(d) {
   p.massimo = Math.min(12, Math.max(1, p.massimo + d));
   disegnaModo();
@@ -105,16 +161,21 @@ function disegnaPartecipanti() {
   $('partecipanti').replaceChildren(...p.partecipanti.map((g) => {
     // A partita iniziata le cartelle sul telefono sono già distribuite.
     const fisse = !!g.telefono && p.estratti.length > 0;
-    const max = g.telefono ? 12 : 99;
-    const cambia = (d) => { g.cartelle = Math.min(max, Math.max(1, g.cartelle + d)); disegnaPartecipanti(); };
+    const conto = finti();
+    const min = conto ? 0 : 1;
+    const max = conto ? G.puoAvere(p, g.id) : g.telefono ? 12 : 99;
+    const cambia = (d) => { g.cartelle = Math.min(max, Math.max(min, g.cartelle + d)); disegnaPartecipanti(); };
+    const dove = telefoni?.attivi ? (g.telefono ? 'telefono' : 'carta') : '';
+    const resta = conto ? `${g.cartelle ? 'Restano ' : ''}${euro(G.disponibile(p, g.id))}${g.cartelle ? '' : ', non ha comprato'}` : '';
     return el('li', {},
-      el('b', {}, g.nome, telefoni?.attivi ? el('small', {}, g.telefono ? 'telefono' : 'carta') : null),
+      el('b', {}, g.nome, dove || resta ? el('small', {}, [resta, dove].filter(Boolean).join(' · ')) : null),
+      conto ? el('button', { type: 'button', class: 'secondario ricarica', 'aria-label': `Ricarica ${g.nome}`, onclick: () => apriRicarica(g) }, 'Ricarica') : null,
       el('span', { class: 'passi' },
-        el('button', { type: 'button', 'aria-label': `Una cartella in meno per ${g.nome}`, disabled: fisse || g.cartelle === 1, onclick: () => cambia(-1) }, '−'),
+        el('button', { type: 'button', 'aria-label': `Una cartella in meno per ${g.nome}`, disabled: fisse || g.cartelle <= min, onclick: () => cambia(-1) }, '−'),
         el('output', { 'aria-label': 'Cartelle' }, String(g.cartelle)),
         el('button', { type: 'button', 'aria-label': `Una cartella in più per ${g.nome}`, disabled: fisse || g.cartelle >= max, onclick: () => cambia(1) }, '+')),
       el('button', { type: 'button', class: 'togli', 'aria-label': `Togli ${g.nome}`, onclick: () => {
-        if (fisse && !confirm(`Togliere ${g.nome}? Le sue cartelle spariscono dal suo telefono.`)) return;
+        if ((fisse || conto) && !confirm(`Togliere ${g.nome}? ${conto ? 'Il suo conto in euro finti si cancella.' : 'Le sue cartelle spariscono dal suo telefono.'}`)) return;
         telefoni?.tolto(g);
         p.partecipanti = p.partecipanti.filter((x) => x !== g);
         disegnaPartecipanti();
@@ -122,6 +183,7 @@ function disegnaPartecipanti() {
   }));
   $('esempio').hidden = p.partecipanti.length > 0;
   $('avviso').textContent = '';
+  disegnaModo();
   disegnaQuote();
 }
 
@@ -169,7 +231,8 @@ function disegnaQuote() {
     return;
   }
   const { importi: imp, taglio } = G.conti(p), n = G.cartelle(p);
-  $('montepremi').replaceChildren('Montepremi', el('strong', {}, euro(G.montepremi(p))), n === 1 ? '1 cartella venduta' : `${n} cartelle vendute`);
+  $('montepremi').replaceChildren(finti() ? 'Montepremi in euro finti' : 'Montepremi', el('strong', {}, euro(G.montepremi(p))),
+    `${n === 1 ? '1 cartella venduta' : `${n} cartelle vendute`}${finti() && p.riporto ? `, più ${euro(p.riporto)} della partita prima` : ''}`);
   $('arrotonda').value = String(p.passo);
   $('nota-taglio').textContent = n && taglio < p.passo ? `Con questo montepremi arrotondo a ${euro(taglio)}.`
     : n && Object.values(imp).some((v) => !v) ? 'Montepremi troppo basso per tutti i premi: disattivane qualcuno.'
@@ -206,13 +269,16 @@ $('aggiungi').addEventListener('submit', (e) => {
     $('avviso').textContent = `${nome} c'è già: aumenta le sue cartelle oppure usa un altro nome.`;
     return;
   }
-  p.partecipanti.push({ id: nuovoId(), nome, cartelle: 1 });
+  const g = { id: nuovoId(), nome, cartelle: 1 };
+  p.partecipanti.push(g);
+  if (finti()) { apriConto(g); g.cartelle = 0; }
   $('nome').value = '';
   disegnaPartecipanti();
   $('nome').focus();
 });
 $('esempio').onclick = () => {
   p.partecipanti = [['Nonna Rosa', 4], ['Zio Carlo', 3], ['Giulia', 2], ['Marco', 3], ['Francesca', 2], ['Luca', 2]].map(([nome, cartelle]) => ({ id: nuovoId(), nome, cartelle }));
+  if (finti()) for (const g of p.partecipanti) { apriConto(g); g.cartelle = 0; }
   disegnaPartecipanti();
 };
 $('prezzo').addEventListener('input', (e) => {
@@ -228,6 +294,7 @@ $('cartellone-gioca').onchange = (e) => { p.cartelloneGioca = e.target.checked; 
 
 $('inizia').onclick = () => {
   if (!G.giocatori(p).length) { $('avviso').textContent = 'Aggiungi almeno un partecipante.'; $('nome').focus(); return; }
+  if (!G.cartelle(p)) { $('avviso').textContent = 'Nessuno ha ancora cartelle: comprane almeno una.'; return; }
   S.sblocca();
   S.precarica();
   if (!p.estratti.length && opz.voce) S.parla('inizio');
@@ -484,7 +551,7 @@ function disegnaScelte() {
     : sorteggio || (parti.length > 1
     ? `${parti.length} vincitori: ${uguali ? `${euro(parti[0])} a testa` : [...scelti].map((id, i) => `${nomeDi(id)} ${euro(parti[i])}`).join(', ')}${spiega}`
     : $('dp-trovati').hidden ? 'Chi ha vinto? Puoi scegliere più persone.' : '');
-  $('dp-scelte').replaceChildren(...G.giocatori(p).map((g) => el('button', { type: 'button', 'aria-pressed': String(scelti.has(g.id)), 'data-g': g.id,
+  $('dp-scelte').replaceChildren(...G.giocatori(p).filter((g) => g.cartelle > 0 || scelti.has(g.id)).map((g) => el('button', { type: 'button', 'aria-pressed': String(scelti.has(g.id)), 'data-g': g.id,
     onclick: () => { sorteggio = ''; scelti.has(g.id) ? scelti.delete(g.id) : scelti.add(g.id); disegnaScelte(); [...$('dp-scelte').children].find((b) => b.dataset.g === g.id)?.focus(); } }, g.nome)));
   $('dp-ok').textContent = inTanti ? 'Dividetelo voi' : gia ? (scelti.size ? 'Salva' : 'Annulla assegnazione') : 'Assegna';
   $('dp-ok').disabled = !gia && !scelti.size;
@@ -536,20 +603,32 @@ function disegnaFine() {
   const r = G.riepilogo(p), imp = G.importi(p);
   const resto = G.premiAttivi(p).filter((x) => !G.assegnato(p, x.id));
   const inOggetti = (premi) => premi.map((x) => G.oggetto(p, x.id)).filter(Boolean);
-  const totale = vincita(G.montepremi(p), inOggetti(G.premiAttivi(p)));
+  const totale = `${vincita(G.montepremi(p), inOggetti(G.premiAttivi(p)))}${finti() ? ' finti' : ''}`;
   $('fine-sotto').textContent = `${p.estratti.length} numeri estratti, ${p.modo === 'fissi' ? 'in palio' : 'montepremi'} ${totale}`;
   $('classifica').replaceChildren(
     ...r.map((v) => el('li', {}, el('span', {}, nomeDi(v.id), el('small', {}, v.premi.join(', '))), el('b', {}, vincita(v.totale, v.oggetti)))),
     ...(resto.length ? [el('li', {}, el('span', {}, 'Non assegnati', el('small', {}, resto.map((x) => x.nome).join(', '))),
       el('b', {}, vincita(resto.reduce((s, x) => s + imp[x.id], 0), inOggetti(resto))))] : []));
+  disegnaSerata();
 }
+const segno = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${euro(Math.abs(v))}`;
+function disegnaSerata() {
+  $('serata').hidden = !finti();
+  if (!finti()) return;
+  const c = G.classifica(p), n = p.serata + 1;
+  $('serata-sotto').textContent = `${n === 1 ? '1 partita giocata' : `${n} partite giocate`}. Sono euro finti: non si incassano.`;
+  $('classifica-serata').replaceChildren(...c.map((g, i) => el('li', {},
+    el('span', {}, `${i + 1}. ${g.nome}`, el('small', {}, `ha ${euro(g.saldo)}`)), el('b', {}, segno(g.guadagno)))));
+}
+$('azzera').onclick = () => {
+  if (!confirm('Azzerare la serata? Tutti tornano al budget di partenza.')) return;
+  G.azzera(p);
+  mostra('preparazione');
+};
 $('torna').onclick = () => mostra('gioco');
 $('nuova').onclick = () => {
-  // Restano nomi, cartelle, prezzo e premi: di solito si rigioca con gli stessi.
-  p.estratti = [];
-  p.vincite = {};
-  p.giro++;
-  for (const g of p.partecipanti) delete g.carte;
+  // Restano nomi, prezzo e premi. Con gli euro finti si fissano i saldi e le cartelle si ricomprano.
+  G.chiudiGiro(p);
   mostra('preparazione');
 };
 

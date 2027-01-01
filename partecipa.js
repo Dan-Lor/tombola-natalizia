@@ -202,12 +202,16 @@ function schermo() {
   }
   if (!io.id || chiede) {
     if (!partita && !dati) return mostra('attendi', schermata('Un momento…', 'Cerco la partita.'));
-    return mostra(`iscrizione ${gratis()}`, iscrizione, aggiornaTotale);
+    return mostra(`iscrizione ${gratis()} ${finti()}`, iscrizione, aggiornaTotale);
   }
   if (!tu) return mostra('attendi', schermata('Un momento…', 'Cerco le tue cartelle.'));
   if (tu.esito === 'rifiutata') {
     return mostra('rifiutata', schermata('Niente da fare, per ora', 'Chi conduce non ha confermato le tue cartelle. Parlane di persona.',
       el('button', { class: 'primario avanti', onclick: () => { chiede = true; disegna(); } }, 'Chiedi di nuovo')));
+  }
+  if (tu.esito === 'attesa' && finti()) {
+    return mostra(`attesa finti ${s.fase} ${tu.nome}`, schermata(`Aspetta un attimo, ${tu.nome}`, 'Chi conduce ti fa entrare e ti dà gli euro finti.',
+      s.fase === 'gioco' ? el('p', {}, 'La partita è già iniziata, entri nella prossima.') : null, bottoneNome()));
   }
   if (tu.esito === 'attesa') {
     const testo = `Hai chiesto ${quante(Math.min(tu.richieste, massimo()))}.`;
@@ -216,7 +220,15 @@ function schermo() {
         : el('section', {}, el('p', {}, 'Dai ', el('b', { class: 'grande' }, euro(tu.richieste * s.prezzo)), ' a chi tiene il banco.')),
       s.fase === 'gioco' ? el('p', {}, 'La partita è già iniziata, entri nella prossima.') : null, riquadroCartelle(s, tu), bottoneNome()));
   }
-  if (s.fase === 'fine') return mostra(`fine ${JSON.stringify([tu.nome, s.premi])}`, () => fine(s, tu));
+  if (s.fase === 'fine') {
+    if (finti()) ricordaPartita(s, tu);
+    return mostra(`fine ${JSON.stringify([tu.nome, s.premi, s.classifica, tu.saldo])}`, () => fine(s, tu));
+  }
+  if (finti() && s.fase === 'gioco' && !tu.cartelle && tu.saldo != null) return mostra(`guarda ${s.giro}`, () => gioco(true), aggiornaGioco);
+  if (finti() && s.fase === 'preparazione' && !s.estratti.length && tu.saldo != null) {
+    const attesa = inAttesaDi(s, tu);
+    return mostra(`compra ${JSON.stringify([tu.nome, tu.cartelle, tu.saldo, s.prezzo, s.giro, s.montepremi, s.premi, io.cambia, io.scelto, attesa])}`, () => compra(s, tu, attesa));
+  }
   if (s.fase === 'gioco' && tu.carte?.length) return mostra(`gioco ${s.giro}`, gioco, aggiornaGioco);
   if (s.fase === 'gioco') return mostra(`prossima ${tu.nome}`, schermata(`Ci sei, ${tu.nome}!`, 'La partita è già iniziata, entri nella prossima.', bottoneNome()));
   return mostra(`ci-sei ${JSON.stringify([tu.nome, tu.cartelle, tu.chieste, s.prezzo, s.modo, s.massimo, s.estratti.length, s.premi])}`, () => ciSei(s, tu));
@@ -259,6 +271,7 @@ const prezzo = () => dati?.stato.prezzo ?? partita?.prezzo ?? 0;
 // Con i premi fissi le cartelle sono gratis, fino a un massimo a testa.
 const gratis = () => (dati?.stato.modo ?? partita?.modo) === 'fissi';
 const massimo = () => (gratis() ? dati?.stato.massimo ?? partita?.massimo ?? 3 : 12);
+const finti = () => (dati?.stato.modo ?? partita?.modo) === 'finti';
 const premiInPalio = () => dati?.stato.premi ?? partita?.premi ?? [];
 
 function iscrizione() {
@@ -267,7 +280,7 @@ function iscrizione() {
   const scritto = $('nome')?.value;
   const nome = el('input', { id: 'nome', maxlength: 24, autocomplete: 'given-name', enterkeyhint: 'done', value: scritto || dati?.tu.nome || '' });
   const errore = el('p', { class: 'errore', role: 'alert' });
-  const invio = el('button', { class: 'primario avanti' }, 'Chiedi le cartelle');
+  const invio = el('button', { class: 'primario avanti' }, finti() ? 'Chiedi di entrare' : 'Chiedi le cartelle');
   const conta = contatore(scelte, (n) => { scelte = n; scriviTotale(); }, massimo);
   contaIscrizione = conta;
   return [el('form', { class: 'stretto', onsubmit: async (e) => {
@@ -277,7 +290,7 @@ function iscrizione() {
     errore.textContent = '';
     try {
       const codice = io.codice;
-      const r = await chiama('iscriviti', { codice, nome: nome.value, cartelle: scelte });
+      const r = await chiama('iscriviti', { codice, nome: nome.value, cartelle: finti() ? 1 : scelte });
       if (io.codice !== codice) return;
       io = { ...io, id: r.id, chiave: r.chiave };
       salva();
@@ -291,13 +304,13 @@ function iscrizione() {
       invio.disabled = false;
     }
   } },
-  testata('Entra nella tombola', gratis() ? 'Oggi le cartelle sono gratis.' : 'Scrivi il tuo nome e scegli quante cartelle vuoi.'),
+  testata('Entra nella tombola', gratis() ? 'Oggi le cartelle sono gratis.' : finti() ? 'Oggi si gioca con euro finti. Scrivi il tuo nome.' : 'Scrivi il tuo nome e scegli quante cartelle vuoi.'),
   el('section', {},
     el('label', { class: 'campo' }, 'Il tuo nome', nome),
-    el('div', { class: 'riga' },
+    el('div', { class: 'riga', hidden: finti() },
       el('span', {}, el('b', {}, 'Cartelle'), el('small', { id: 'una' })),
       conta.nodo),
-    gratis() ? null : el('p', { class: 'totale' }, 'Da dare a chi tiene il banco', el('b', { id: 'totale' }))),
+    gratis() || finti() ? null : el('p', { class: 'totale' }, 'Da dare a chi tiene il banco', el('b', { id: 'totale' }))),
   gratis() ? el('section', {}, el('h2', {}, 'Si vince'), el('div', { id: 'si-vince' })) : null,
   errore, invio)];
 }
@@ -309,7 +322,7 @@ function aggiornaTotale() {
 function scriviTotale() {
   $('una').textContent = gratis() ? `Fino a ${massimo()} a testa` : `${euro(prezzo())} l'una`;
   if (gratis()) $('si-vince').replaceChildren(listaPremi(premiInPalio()));
-  else $('totale').textContent = euro(scelte * prezzo());
+  else if (!finti()) $('totale').textContent = euro(scelte * prezzo());
 }
 
 // ---------- cambiare il numero di cartelle ----------
@@ -319,6 +332,7 @@ function riquadroCartelle(s, tu) {
   const attesa = tu.esito === 'attesa';
   // Chi conduce può averne date più del massimo: restano.
   const ora = attesa ? Math.min(tu.richieste, massimo()) : tu.cartelle;
+  if (finti()) return null; // con gli euro finti si compra, senza conferma
   const inSospeso = !attesa && tu.chieste && tu.chieste !== tu.cartelle ? tu.chieste : null;
   if (!attesa && (s.fase !== 'preparazione' || s.estratti.length)) return null;
   const stato = el('p', { class: 'stato-cartelle', role: 'status' });
@@ -348,6 +362,86 @@ function riquadroCartelle(s, tu) {
   }, () => Math.max(massimo(), ora));
   conta.avvia();
   return el('section', {}, el('div', { class: 'riga' }, el('b', {}, 'Le tue cartelle'), conta.nodo), stato, errore, invio);
+}
+
+// ---------- euro finti ----------
+
+const soldiFinti = (c) => `${euro(c)} finti`;
+const AVVISO_FINTI = 'Sono euro finti: servono solo a giocare e non si incassano.';
+let timerCompra = 0;
+// La richiesta di acquisto non ancora vista dal cartellone.
+function inAttesaDi(s, tu) {
+  const m = io.mossa;
+  if (!m || m.codice !== io.codice || m.id !== io.id || m.giro !== s.giro || tu.applicata >= m.n) return '';
+  const tardi = Date.now() - m.quando > 8000;
+  if (!tardi) { clearTimeout(timerCompra); timerCompra = setTimeout(disegna, 8200 - (Date.now() - m.quando)); }
+  return tardi ? 'Chi conduce non è collegato, riprovo…' : 'Un attimo…';
+}
+const ARTICOLI = { Ambo: 'l’ambo', Terno: 'il terno', Quaterna: 'la quaterna', Quintina: 'la quintina', Tombola: 'la tombola', Tombolino: 'il tombolino' };
+function ricordaPartita(s, tu) {
+  const miei = s.premi.flatMap((x) => x.vincitori.filter((g) => g.id === io.id).map((g) => ({ nome: x.nome, importo: g.importo })));
+  io.ultima = { codice: io.codice, giro: s.giro, cartelle: tu.cartelle, vinto: miei.reduce((a, g) => a + g.importo, 0), premi: miei.map((g) => ARTICOLI[g.nome] || g.nome) };
+  salva();
+}
+
+// Quante cartelle comprare. Il saldo che arriva ha già tolto quelle prese.
+function compra(s, tu, attesa) {
+  const conto = tu.saldo + tu.cartelle * s.prezzo;
+  const max = Math.min(12, Math.floor(conto / s.prezzo));
+  const ultima = io.ultima?.codice === io.codice && io.ultima.giro < s.giro ? io.ultima : null;
+  const deciso = !io.cambia && (tu.cartelle > 0 || io.scelto === `${io.codice}:${io.id}:${s.giro}`);
+  const errore = el('p', { class: 'errore', role: 'alert' });
+  const manda = async (n, bottone) => {
+    bottone.disabled = true;
+    errore.textContent = '';
+    try {
+      const { codice, id, chiave } = io;
+      const mossa = await chiama('compra', { codice, id, chiave, cartelle: n, giro: s.giro });
+      io.mossa = { codice, id, giro: s.giro, n: mossa, quando: Date.now() };
+      io.scelto = `${codice}:${id}:${s.giro}`;
+      io.cambia = false;
+      salva();
+      if (dati) dati.versione = -1;
+      disegna();
+      leggi();
+    } catch {
+      errore.textContent = 'Non riesco a collegarmi. Controlla la rete e riprova.';
+      bottone.disabled = false;
+    }
+  };
+  const saldo = el('section', {}, el('p', { class: 'totale saldo' }, 'I tuoi euro finti', el('b', {}, euro(tu.saldo))));
+  // Finché nessuno compra i premi sono a zero: inutile elencarli.
+  const premi = s.montepremi ? el('section', {}, el('h2', {}, 'Si gioca per'), listaPremi(s.premi || [])) : el('p', {}, 'I premi crescono con le cartelle comprate.');
+  const altro = [el('p', {}, AVVISO_FINTI), bottoneNome()];
+  if (attesa) return schermata(attesa, 'Sto dicendo al cartellone cosa hai scelto.', saldo, ...altro)();
+  if (!max) return schermata('Hai finito gli euro finti.', 'Chiedi una ricarica a chi conduce.', saldo, premi, ...altro)();
+  if (deciso) {
+    const riga = interruttore('auto', 'Segna i numeri in automatico', io.automatico, automatico);
+    riga.className = 'riga riquadro';
+    return schermata(tu.cartelle ? `Ci sei, ${tu.nome}!` : `Questa la salti, ${tu.nome}.`,
+      tu.cartelle ? `Hai ${quante(tu.cartelle)}. ${tu.cartelle === 1 ? 'Compare' : 'Compaiono'} qui appena si comincia.` : 'Puoi ancora cambiare idea finché non si comincia.',
+      saldo, el('button', { type: 'button', class: 'secondario', onclick: () => { io.cambia = true; salva(); disegna(); } }, 'Cambia'),
+      premi, riga, ...altro)();
+  }
+  const resta = el('b', {});
+  const compraBottone = el('button', { type: 'button', class: 'primario avanti' });
+  let n = 1;
+  const conta = contatore(tu.cartelle || ultima?.cartelle || 3, (x) => {
+    n = x;
+    resta.textContent = euro(conto - x * s.prezzo);
+    compraBottone.textContent = `Compra ${quante(x)}`;
+  }, () => max);
+  compraBottone.onclick = () => manda(n, compraBottone);
+  conta.avvia();
+  const salto = el('button', { type: 'button', class: 'secondario', onclick: (e) => manda(0, e.currentTarget) }, 'Questa la salto');
+  const detto = !ultima ? 'Hai ricevuto il tuo budget per la serata.'
+    : ultima.vinto ? `Nell’ultima partita hai vinto ${soldiFinti(ultima.vinto)} con ${ultima.premi.join(' e ')}.` : 'Nell’ultima partita non hai vinto.';
+  return schermata(ultima ? 'Si rigioca?' : `Ci sei, ${tu.nome}!`, detto,
+    el('section', {},
+      el('p', { class: 'totale saldo' }, 'I tuoi euro finti', el('b', {}, euro(conto))),
+      el('div', { class: 'riga' }, el('span', {}, el('b', {}, 'Cartelle'), el('small', {}, `${euro(s.prezzo)} l'una`)), conta.nodo),
+      el('p', { class: 'totale' }, 'Ti restano', resta)),
+    errore, compraBottone, salto, premi, ...altro)();
 }
 
 function ricomincia() {
@@ -382,14 +476,19 @@ function ciSei(s, tu) {
 function fine(s, tu) {
   const miei = (s.premi || []).flatMap((x) => x.vincitori.filter((g) => g.id === io.id).map((g) => ({ importo: g.importo, oggetto: x.oggetto })));
   const vinto = miei.reduce((a, g) => a + g.importo, 0), cose = miei.map((g) => g.oggetto).filter(Boolean);
-  return schermata('Buone feste!', vinto || cose.length ? `Hai vinto in tutto ${vincita(vinto, cose)}, ${tu.nome}.` : `Questa volta niente, ${tu.nome}.`,
+  const conto = finti() && tu.saldo != null;
+  return schermata('Buone feste!', vinto || cose.length ? `Hai vinto in tutto ${vincita(vinto, cose)}${conto ? ' finti' : ''}, ${tu.nome}.` : `Questa volta niente, ${tu.nome}.`,
     el('section', {}, el('h2', {}, 'Premi'), listaPremi(s.premi || [], true)),
-    el('p', {}, 'Resta qui: se si rigioca entri da solo.'), bottoneNome())();
+    conto ? el('section', {}, el('p', { class: 'totale saldo' }, 'I tuoi euro finti', el('b', {}, euro(tu.saldo)))) : null,
+    conto && s.classifica ? el('section', {}, el('h2', {}, 'Classifica della serata'), el('ul', { class: 'premi' }, ...s.classifica.map((g, i) => el('li', {},
+      el('span', {}, `${i + 1}. ${g.nome}`, el('small', {}, `ha ${euro(g.saldo)}`)),
+      el('b', {}, `${g.guadagno > 0 ? '+' : g.guadagno < 0 ? '−' : ''}${euro(Math.abs(g.guadagno))}`))))) : null,
+    el('p', {}, conto ? `${AVVISO_FINTI} Resta qui: se si rigioca scegli le cartelle.` : 'Resta qui: se si rigioca entri da solo.'), bottoneNome())();
 }
 
 // ---------- la partita ----------
 
-function gioco() {
+function gioco(guarda = false) {
   return [
     el('div', { id: 'alto' },
       el('div', { id: 'numeri' },
@@ -398,6 +497,7 @@ function gioco() {
         el('div', { id: 'destra' }, el('span', { id: 'quanti' }),
           el('button', { class: 'secondario', onclick: () => { griglia(); $('d-usciti').showModal(); } }, 'Usciti'))),
       el('p', { id: 'premio' }),
+      el('p', { id: 'mio-saldo', hidden: true }),
       el('div', { id: 'sotto' },
         interruttore('auto', 'Automatico', io.automatico, (si) => { automatico(si); aggiornaGioco(); }),
         interruttore('voce', 'Voce', io.voce, (si) => {
@@ -405,11 +505,12 @@ function gioco() {
           salva();
           if (si) { S.sblocca(); S.precarica(); } else S.zitto();
         }))),
+    guarda ? el('section', {}, el('h2', {}, 'Questa la guardi'), el('p', {}, 'Non hai cartelle in questa partita: segui i numeri e i premi.'), el('div', { id: 'guarda-premi' })) : null,
     el('div', { id: 'cartelle' }),
     bottoneNome(),
     el('dialog', { id: 'd-usciti', 'aria-label': 'Numeri usciti' }, el('h2', {}, 'Numeri usciti'), el('div', { id: 'griglia' }),
       el('div', { class: 'azioni' }, el('button', { class: 'primario', onclick: () => $('d-usciti').close() }, 'Chiudi'))),
-  ];
+  ].filter(Boolean);
 }
 
 function griglia() {
@@ -434,6 +535,10 @@ function aggiornaGioco() {
     el('span', {}, ora ? `Si gioca per: ${ora.nome}` : 'Premi tutti assegnati', s.inPausa ? ' · Gioco in pausa' : ''),
     el('b', {}, ora ? ora.oggetto || euro(ora.importo) : ''));
   if ($('d-usciti').open) griglia();
+  const conto = finti() && tu.saldo != null;
+  $('mio-saldo').hidden = !conto;
+  if (conto) $('mio-saldo').textContent = `I tuoi euro finti: ${euro(tu.saldo)}`;
+  $('guarda-premi')?.replaceChildren(listaPremi(s.premi, true));
 
   const firma = JSON.stringify(tu.carte);
   if (firma !== firmaCarte) {
@@ -496,7 +601,7 @@ function festeggia() {
   const mio = x.vincitori.find((g) => g.id === io.id);
   const altri = x.vincitori.filter((g) => g !== mio).map((g) => g.nome);
   $('ft-premio').textContent = `${x.nome}!`;
-  $('ft-quanto').textContent = `Hai vinto ${x.oggetto || euro(mio.importo)}${x.oggetto && altri.length ? ', da dividere' : ''}`;
+  $('ft-quanto').textContent = `Hai vinto ${x.oggetto || (finti() ? soldiFinti(mio.importo) : euro(mio.importo))}${x.oggetto && altri.length ? ', da dividere' : ''}`;
   $('ft-dove').textContent = [dove(x.id), altri.length ? `insieme a ${elenco(altri)}` : ''].filter(Boolean).join(', ');
   $('d-usciti')?.close();
   $('festa-tel').hidden = false;
