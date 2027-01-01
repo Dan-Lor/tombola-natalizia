@@ -5,7 +5,7 @@ import * as S from './suoni.js';
 const $ = (id) => document.getElementById(id);
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
-const euro = (c) => (c / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+const euro = (c) => (c / 100).toLocaleString('it-IT', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }) + '\u00a0€';
 
 // Costruisce elementi senza innerHTML: i nomi scritti dalle persone restano testo.
 function el(tag, attr = {}, ...figli) {
@@ -28,6 +28,7 @@ try {
   const s = JSON.parse(localStorage.getItem(CHIAVE));
   if (s?.partita?.versione === 1) p = { ...p, ...s.partita };
   if (s?.opzioni) opz = { ...opz, ...s.opzioni };
+  if (!G.TAGLI.includes(p.arrotonda)) p.arrotonda = G.EURO; // prima c'erano anche i 50 centesimi
 } catch { /* primo avvio o memoria non disponibile */ }
 function salva() {
   try { localStorage.setItem(CHIAVE, JSON.stringify({ partita: p, opzioni: opz })); } catch { /* si gioca lo stesso */ }
@@ -92,7 +93,9 @@ function disegnaQuote() {
   const { importi: imp, taglio } = G.conti(p), n = G.cartelle(p);
   $('montepremi').replaceChildren('Montepremi', el('strong', {}, euro(G.montepremi(p))), n === 1 ? '1 cartella venduta' : `${n} cartelle vendute`);
   $('arrotonda').value = String(p.arrotonda);
-  $('nota-taglio').textContent = n && taglio < p.arrotonda ? `Con questo montepremi arrotondo a ${euro(taglio)}.` : 'La tombola prende la differenza, così il totale torna sempre.';
+  $('nota-taglio').textContent = n && taglio < p.arrotonda ? `Con questo montepremi arrotondo a ${euro(taglio)}.`
+    : n && Object.values(imp).some((v) => !v) ? 'Montepremi troppo basso per tutti i premi: disattivane qualcuno.'
+    : 'La tombola prende la differenza, così il totale torna sempre.';
   $('lista-quote').replaceChildren(...G.PREMI.map((x) => {
     const on = G.attivo(p, x.id), fisso = x.id === 'tombola';
     const passo = (d) => { if (G.cambiaQuota(p, x.id, d)) disegnaQuote(); };
