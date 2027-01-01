@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="it" data-tema="natale">
+<head>
+<meta charset="utf-8">
+<title>Tombola di Natale</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Cartellone della tombola con voce, premi e sfondi di festa.">
+<meta name="theme-color" content="#0d1f45">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tombola">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone/icona-192.png">
+<link rel="apple-touch-icon" href="icone/icona-180.png">
+<link rel="stylesheet" href="stile.css">
+</head>
+<body>
+<div id="sfondo" aria-hidden="true"></div>
+<canvas id="particelle" aria-hidden="true"></canvas>
+
+<main id="preparazione">
+  <header>
+    <h1>Tombola di Natale</h1>
+    <p>Aggiungi chi gioca, scegli i premi e si comincia.</p>
+  </header>
+
+  <section id="sez-giocatori">
+    <h2>Cartelle e partecipanti</h2>
+    <div class="riga">
+      <label for="prezzo">Prezzo di una cartella</label>
+      <span class="euro"><input id="prezzo" inputmode="decimal" autocomplete="off"> €</span>
+    </div>
+    <ul id="partecipanti"></ul>
+    <form id="aggiungi">
+      <label for="nome" class="nascosto">Nome del partecipante</label>
+      <input id="nome" placeholder="Nome del partecipante" maxlength="24" autocomplete="off" enterkeyhint="done">
+      <button class="secondario">Aggiungi</button>
+    </form>
+    <button id="esempio" class="testo" type="button">Prova con nomi di esempio</button>
+    <label class="riga interruttore">
+      <span>Gioca anche il cartellone<small>Vale come 6 cartelle di chi tiene il banco</small></span>
+      <input type="checkbox" role="switch" id="cartellone-gioca">
+    </label>
+  </section>
+
+  <section id="sez-premi">
+    <h2>Premi</h2>
+    <p id="montepremi"></p>
+    <ul id="lista-quote"></ul>
+  </section>
+
+  <section id="sez-ritmo">
+    <h2>Estrazione</h2>
+    <div class="ritmo"><label for="p-ritmo"><span>Tempo tra un numero e l'altro<small>Con l'estrazione automatica</small></span><output for="p-ritmo"></output></label>
+    <input type="range" id="p-ritmo" min="4" max="30" step="1"></div>
+  </section>
+
+  <section id="sez-tema">
+    <h2>Sfondo</h2>
+    <div class="temi" role="group" aria-label="Sfondo"></div>
+  </section>
+
+  <footer>
+    <p id="avviso" role="status"></p>
+    <button id="inizia" class="primario">Inizia la tombola</button>
+  </footer>
+</main>
+
+<main id="gioco" hidden>
+  <div id="palco">
+    <div id="ultimi" aria-label="Ultimi numeri usciti"></div>
+    <div id="numero" aria-hidden="true"></div>
+    <p id="in-pausa" role="status" hidden>Gioco in pausa</p>
+    <p id="conto"></p>
+  </div>
+  <p id="annuncio" class="nascosto" aria-live="assertive"></p>
+  <div id="tabellone" aria-label="Cartellone da 1 a 90"></div>
+  <aside>
+    <h2 id="titolo-premi">Premi</h2>
+    <p id="suggerimento" role="status"></p>
+    <ul id="premi"></ul>
+  </aside>
+  <nav>
+    <button id="menu" class="secondario">Menu</button>
+    <button id="auto" class="secondario" aria-pressed="false">Automatico</button>
+    <button id="pausa" class="secondario">Pausa</button>
+    <button id="ripeti" class="secondario">Ripeti</button>
+    <button id="estrai" class="primario">Estrai</button>
+  </nav>
+</main>
+
+<main id="fine" hidden>
+  <h1>Buone feste!</h1>
+  <p id="fine-sotto"></p>
+  <ol id="classifica"></ol>
+  <div class="azioni">
+    <button id="torna" class="secondario">Torna al cartellone</button>
+    <button id="nuova" class="primario">Nuova partita</button>
+  </div>
+</main>
+
+<dialog id="d-premio" aria-labelledby="dp-titolo">
+  <h2 id="dp-titolo"></h2>
+  <p id="dp-testo"></p>
+  <div id="dp-scelte"></div>
+  <div class="azioni">
+    <button id="dp-chiudi" class="secondario">Chiudi</button>
+    <button id="dp-ok" class="primario">Assegna</button>
+  </div>
+</dialog>
+
+<dialog id="d-menu" aria-labelledby="dm-titolo">
+  <h2 id="dm-titolo">Menu</h2>
+  <label class="riga interruttore"><span>Voce</span><input type="checkbox" role="switch" id="o-voce"></label>
+  <label class="riga interruttore"><span>Ripeti cifra per cifra<small>Settantasette: sette, sette</small></span><input type="checkbox" role="switch" id="o-cifre"></label>
+  <label class="riga interruttore"><span>Effetti sonori</span><input type="checkbox" role="switch" id="o-effetti"></label>
+  <div class="ritmo"><label for="o-ritmo"><span>Tempo tra un numero e l'altro<small>Con l'estrazione automatica</small></span><output for="o-ritmo"></output></label>
+    <input type="range" id="o-ritmo" min="4" max="30" step="1"></div>
+  <h3>Sfondo</h3>
+  <div class="temi" role="group" aria-label="Sfondo"></div>
+  <div class="azioni colonna">
+    <button id="schermo" class="secondario">Schermo intero</button>
+    <button id="modifica" class="secondario">Modifica partecipanti e premi</button>
+    <button id="termina" class="secondario">Termina la partita</button>
+    <button id="dm-chiudi" class="primario">Torna al gioco</button>
+  </div>
+</dialog>
+
+<div id="festa" hidden aria-live="polite"><strong></strong><span></span></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

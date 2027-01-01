@@ -1,0 +1,427 @@
+import * as G from './gioco.js';
+import { TEMI, disegno, Particelle } from './sfondi.js';
+import * as S from './suoni.js';
+
+const $ = (id) => document.getElementById(id);
+const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+const calmo = matchMedia('(prefers-reduced-motion: reduce)');
+const euro = (c) => (c / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+
+// Costruisce elementi senza innerHTML: i nomi scritti dalle persone restano testo.
+function el(tag, attr = {}, ...figli) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attr)) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  e.append(...figli.filter((x) => x != null));
+  return e;
+}
+
+// ---------- stato, salvato a ogni modifica ----------
+
+const CHIAVE = 'tombola-v1';
+let p = G.nuovaPartita();
+let opz = { tema: 'natale', voce: true, cifre: false, effetti: true, ritmo: 8 };
+try {
+  const s = JSON.parse(localStorage.getItem(CHIAVE));
+  if (s?.partita?.versione === 1) p = s.partita;
+  if (s?.opzioni) opz = { ...opz, ...s.opzioni };
+} catch { /* primo avvio o memoria non disponibile */ }
+function salva() {
+  try { localStorage.setItem(CHIAVE, JSON.stringify({ partita: p, opzioni: opz })); } catch { /* si gioca lo stesso */ }
+}
+
+const particelle = Particelle($('particelle'));
+function applicaTema(id) {
+  const t = TEMI.find((x) => x.id === id) || TEMI[0];
+  opz.tema = t.id;
+  document.documentElement.dataset.tema = t.id;
+  document.querySelector('meta[name=theme-color]').content = t.colore;
+  $('sfondo').innerHTML = disegno(t.id);
+  particelle.tema(t.particelle);
+  document.querySelectorAll('.temi button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === t.id));
+}
+document.querySelectorAll('.temi').forEach((box) => {
+  for (const t of TEMI) {
+    const b = el('button', { type: 'button', 'data-id': t.id, onclick: () => { applicaTema(t.id); salva(); } });
+    b.innerHTML = disegno(t.id);
+    b.append(el('span', {}, t.nome));
+    box.append(b);
+  }
+});
+
+// ---------- preparazione ----------
+
+function mostra(fase) {
+  p.fase = fase;
+  for (const id of ['preparazione', 'gioco', 'fine']) $(id).hidden = id !== fase;
+  if (fase !== 'gioco') fermaAuto();
+  if (fase === 'preparazione') disegnaPreparazione();
+  if (fase === 'gioco') { inPausa = false; disegnaTabellone(); disegnaPremi(); tieniAcceso(); }
+  if (fase === 'fine') disegnaFine();
+  scrollTo(0, 0);
+  salva();
+}
+
+function disegnaPreparazione() {
+  $('prezzo').value = (p.prezzo / 100).toLocaleString('it-IT', { minimumFractionDigits: 2 });
+  $('cartellone-gioca').checked = p.cartelloneGioca;
+  $('inizia').textContent = p.estratti.length ? 'Riprendi la tombola' : 'Inizia la tombola';
+  disegnaPartecipanti();
+}
+
+function disegnaPartecipanti() {
+  $('partecipanti').replaceChildren(...p.partecipanti.map((g) => {
+    const cambia = (d) => { g.cartelle = Math.min(99, Math.max(1, g.cartelle + d)); disegnaPartecipanti(); };
+    return el('li', {},
+      el('b', {}, g.nome),
+      el('span', { class: 'passi' },
+        el('button', { type: 'button', 'aria-label': `Una cartella in meno per ${g.nome}`, disabled: g.cartelle === 1, onclick: () => cambia(-1) }, '−'),
+        el('output', { 'aria-label': 'Cartelle' }, String(g.cartelle)),
+        el('button', { type: 'button', 'aria-label': `Una cartella in più per ${g.nome}`, onclick: () => cambia(1) }, '+')),
+      el('button', { type: 'button', class: 'togli', 'aria-label': `Togli ${g.nome}`, onclick: () => { p.partecipanti = p.partecipanti.filter((x) => x !== g); disegnaPartecipanti(); } }, '×'));
+  }));
+  $('esempio').hidden = p.partecipanti.length > 0;
+  $('avviso').textContent = '';
+  disegnaQuote();
+}
+
+function disegnaQuote() {
+  const imp = G.importi(p), n = G.cartelle(p);
+  $('montepremi').replaceChildren('Montepremi', el('strong', {}, euro(G.montepremi(p))), n === 1 ? '1 cartella venduta' : `${n} cartelle vendute`);
+  $('lista-quote').replaceChildren(...G.PREMI.map((x) => {
+    const on = G.attivo(p, x.id), fisso = x.id === 'tombola';
+    const passo = (d) => { if (G.cambiaQuota(p, x.id, d)) disegnaQuote(); };
+    const interr = el('input', { type: 'checkbox', role: 'switch', id: `premio-${x.id}`, 'aria-label': `Premio ${x.nome}`, disabled: fisso,
+      onchange: (e) => {
+        const ok = G.attivaPremio(p, x.id, e.target.checked);
+        disegnaQuote();
+        $(`premio-${x.id}`).focus();
+        if (!ok) $('avviso').textContent = 'Per riattivare questo premio abbassa prima la quota di un altro.';
+      } });
+    interr.checked = on;
+    return el('li', { class: on ? '' : 'spento' }, interr,
+      el('span', { class: 'nome' }, x.nome, el('small', {}, x.nota)),
+      fisso ? el('span', { class: 'resto' }, `${G.quota(p, x.id)}%`)
+        : on ? el('span', { class: 'passi' },
+          el('button', { type: 'button', 'aria-label': `Abbassa la quota di ${x.nome}`, onclick: () => passo(-1) }, '−'),
+          el('output', {}, `${G.quota(p, x.id)}%`),
+          el('button', { type: 'button', 'aria-label': `Alza la quota di ${x.nome}`, onclick: () => passo(1) }, '+')) : null,
+      el('span', { class: 'importo' }, on ? euro(imp[x.id]) : 'Spento'));
+  }));
+  salva();
+}
+
+const nuovoId = () => 'g' + G.casuale(2 ** 32).toString(36);
+$('aggiungi').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const nome = $('nome').value.trim();
+  if (!nome) return $('nome').focus();
+  if (p.partecipanti.some((g) => g.nome.toLowerCase() === nome.toLowerCase())) {
+    $('avviso').textContent = `${nome} c'è già: aumenta le sue cartelle oppure usa un altro nome.`;
+    return;
+  }
+  p.partecipanti.push({ id: nuovoId(), nome, cartelle: 1 });
+  $('nome').value = '';
+  disegnaPartecipanti();
+  $('nome').focus();
+});
+$('esempio').onclick = () => {
+  p.partecipanti = [['Nonna Rosa', 4], ['Zio Carlo', 3], ['Giulia', 2], ['Marco', 3], ['Francesca', 2], ['Luca', 2]].map(([nome, cartelle]) => ({ id: nuovoId(), nome, cartelle }));
+  disegnaPartecipanti();
+};
+$('prezzo').addEventListener('input', (e) => {
+  const v = Math.round(parseFloat(e.target.value.replace(/\./g, e.target.value.includes(',') ? '' : '.').replace(',', '.')) * 100);
+  p.prezzo = v > 0 && v <= 100000 ? v : 0;
+  $('avviso').textContent = p.prezzo ? '' : 'Scrivi un prezzo tra 0,01 e 1.000 €.';
+  disegnaQuote();
+});
+$('prezzo').addEventListener('blur', () => { if (!p.prezzo) p.prezzo = 100; disegnaPreparazione(); });
+$('cartellone-gioca').onchange = (e) => { p.cartelloneGioca = e.target.checked; disegnaPartecipanti(); };
+
+$('inizia').onclick = () => {
+  if (!G.giocatori(p).length) { $('avviso').textContent = 'Aggiungi almeno un partecipante.'; $('nome').focus(); return; }
+  S.sblocca();
+  S.precarica();
+  if (!p.estratti.length && opz.voce) S.parla('inizio');
+  mostra('gioco');
+};
+
+// ---------- cartellone ----------
+
+function disegnaTabellone() {
+  const usciti = new Set(p.estratti), ultimo = p.estratti.at(-1);
+  $('tabellone').replaceChildren(...G.GRIGLIE.map((g) => el('div', { class: 'griglia' },
+    ...g.flat().map((n) => el('span', { id: `n${n}`, class: (usciti.has(n) ? 'uscito' : '') + (n === ultimo ? ' ultimo' : '') }, String(n))))));
+  const num = $('numero');
+  num.className = ultimo ? 'fatto' : 'attesa';
+  num.textContent = ultimo ?? 'Pronti a estrarre';
+  disegnaPalco();
+}
+function disegnaPalco() {
+  $('ultimi').replaceChildren(...p.estratti.slice(-4, -1).reverse().map((n) => el('span', {}, String(n))));
+  const n = p.estratti.length;
+  $('conto').replaceChildren(`${n} su 90`, el('small', {}, n === 90 ? 'Tutti usciti' : n === 1 ? 'uscito' : 'usciti'));
+  disegnaComandi();
+  $('ripeti').disabled = n === 0;
+}
+
+const voceNumero = (n) => {
+  if (!opz.voce) return Promise.resolve();
+  return S.parla(n, ...(opz.cifre && n > 10 ? String(n).split('').map((c) => (c === '1' ? 'c1' : c)) : []));
+};
+
+let occupato = false;
+async function estrai() {
+  if (inPausa || occupato || p.fase !== 'gioco' || p.estratti.length === 90 || document.querySelector('dialog[open]') || !$('festa').hidden) return;
+  occupato = true;
+  const via = performance.now();
+  disegnaComandi();
+  S.sblocca();
+  try {
+    const n = G.estrai(p);
+    salva(); // salvato subito: ricaricare la pagina non fa perdere il numero
+    const num = $('numero');
+    document.querySelector('#tabellone .ultimo')?.classList.remove('ultimo');
+    if (!calmo.matches) {
+      num.className = 'gira';
+      if (opz.effetti) S.effetti.rullo();
+      for (let i = 0; i < 9; i++) { num.textContent = 1 + G.casuale(90); await pausa(75); }
+    }
+    num.textContent = n;
+    num.className = 'esce';
+    $('annuncio').textContent = `Numero ${n}`;
+    if (opz.effetti) S.effetti.campanella();
+    await pausa(250);
+    annunciato = performance.now();
+    rincorsa = annunciato - via;
+    await Promise.all([voceNumero(n), pausa(1300)]);
+    await vola(n);
+    disegnaPalco();
+    controllaCartellone();
+  } finally {
+    occupato = false;
+    disegnaComandi();
+  }
+  if (p.estratti.length === 90) fermaAuto();
+  programma();
+}
+
+// Il numero dorato si stacca dal palco e atterra nella sua casella.
+async function vola(n) {
+  const num = $('numero'), cella = $(`n${n}`);
+  if (!cella || p.fase !== 'gioco') return;
+  if (!calmo.matches && num.animate) {
+    const a = num.getBoundingClientRect(), b = cella.getBoundingClientRect();
+    const f = parseFloat(getComputedStyle(num).fontSize), scala = (parseFloat(getComputedStyle(cella).fontSize) * 1.2) / f;
+    const v = el('div', { class: 'volo', 'aria-hidden': 'true' }, String(n));
+    v.style.fontSize = f + 'px';
+    document.body.append(v);
+    num.className = 'fatto';
+    const x2 = b.left + b.width / 2 - (a.width * scala) / 2, y2 = b.top + b.height / 2 - (a.height * scala) / 2;
+    const xm = (a.left + x2) / 2, ym = Math.min(a.top, y2) + Math.abs(y2 - a.top) * 0.18;
+    try {
+      await Promise.race([v.animate([
+        { transform: `translate(${a.left}px,${a.top}px) scale(1)` },
+        { transform: `translate(${xm}px,${ym}px) scale(${0.35 + scala / 2})`, offset: 0.5 },
+        { transform: `translate(${x2}px,${y2}px) scale(${scala})` },
+      ], { duration: 850, easing: 'cubic-bezier(.45,.05,.4,1)' }).finished, pausa(1500)]);
+    } finally { v.remove(); }
+  }
+  num.className = 'fatto';
+  cella.classList.add('uscito', 'ultimo');
+  if (opz.effetti) S.effetti.casella();
+}
+
+const avanti = () => (inPausa ? metti(false) : estrai());
+$('estrai').onclick = avanti;
+$('pausa').onclick = () => metti(true);
+$('ripeti').onclick = () => { S.sblocca(); const n = p.estratti.at(-1); if (n && !occupato) voceNumero(n); };
+addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && p.fase === 'gioco' && !e.repeat && !e.target.closest('button,input,select,dialog')) { e.preventDefault(); avanti(); }
+});
+
+// ---------- estrazione automatica ----------
+
+// Il tempo scelto va da un annuncio all'altro: si tolgono la parte già passata
+// dall'ultimo annuncio e quella che serve a far girare il prossimo numero.
+let auto = false, inPausa = false, timer = 0, annunciato = 0, rincorsa = 0;
+function programma() {
+  clearTimeout(timer);
+  if (auto && !inPausa) timer = setTimeout(estrai, Math.max(0, opz.ritmo * 1000 - (performance.now() - annunciato) - rincorsa));
+}
+function fermaAuto() {
+  auto = false;
+  inPausa = false;
+  clearTimeout(timer);
+  disegnaComandi();
+}
+// In pausa il cartellone resta visibile, per controllare con calma le cartelle.
+function metti(pausaSi) {
+  inPausa = pausaSi;
+  clearTimeout(timer);
+  disegnaComandi();
+  if (!pausaSi && auto && !occupato) estrai();
+}
+function disegnaComandi() {
+  $('auto').setAttribute('aria-pressed', String(auto));
+  $('auto').textContent = auto ? 'Ferma auto' : 'Automatico';
+  $('pausa').disabled = inPausa || p.estratti.length === 90;
+  $('in-pausa').hidden = !inPausa;
+  $('estrai').textContent = inPausa ? 'Riprendi' : 'Estrai';
+  $('estrai').disabled = !inPausa && (occupato || p.estratti.length === 90);
+}
+$('auto').onclick = () => {
+  if (auto) return fermaAuto();
+  if (p.estratti.length === 90) return;
+  auto = true;
+  inPausa = false;
+  disegnaComandi();
+  estrai();
+};
+
+// ---------- premi ----------
+
+const nomeDi = (id) => G.giocatori(p).find((g) => g.id === id)?.nome ?? 'Partecipante tolto';
+
+function disegnaPremi() {
+  const imp = G.importi(p), ora = G.premioInGioco(p);
+  $('titolo-premi').textContent = ora ? `Si gioca per: ${ora.nome}` : 'Premi tutti assegnati';
+  $('premi').replaceChildren(...G.premiAttivi(p).map((x) => {
+    const v = p.vincite[x.id] || [];
+    return el('li', {}, el('button', { class: v.length ? 'vinto' : x === ora ? 'in-gioco' : '', onclick: () => apriPremio(x) },
+      el('span', {}, x.nome), el('b', {}, euro(imp[x.id])),
+      el('small', {}, v.length ? v.map(nomeDi).join(', ') : x === ora ? 'Tocca per assegnare' : x.nota)));
+  }));
+  controllaCartellone();
+}
+
+function controllaCartellone() {
+  const ora = G.premioInGioco(p);
+  $('suggerimento').textContent = p.cartelloneGioca && ora && G.cartelloneHa(p, ora.id) ? `Il cartellone ha fatto ${ora.nome.toLowerCase()}!` : '';
+}
+
+let scelti = new Set(), premioAperto = null;
+function apriPremio(x) {
+  if (occupato) return;
+  if (auto) metti(true);
+  // Il tombolino è la consolazione per chi fa tombola per secondo.
+  if (x.id === 'tombolino' && !G.assegnato(p, 'tombola')) {
+    $('suggerimento').textContent = 'Il tombolino va a chi fa tombola per secondo: assegna prima la tombola.';
+    return;
+  }
+  premioAperto = x;
+  scelti = new Set(p.vincite[x.id] || []);
+  $('dp-titolo').textContent = `${x.nome}, ${euro(G.importi(p)[x.id])}`;
+  disegnaScelte();
+  $('d-premio').showModal();
+}
+function disegnaScelte() {
+  const x = premioAperto, gia = G.assegnato(p, x.id), tot = G.importi(p)[x.id];
+  $('dp-testo').textContent = scelti.size > 1 ? `${scelti.size} vincitori, ${euro(G.dividi(tot, scelti.size).at(-1))} a testa` : 'Chi ha vinto? Puoi scegliere più persone.';
+  $('dp-scelte').replaceChildren(...G.giocatori(p).map((g) => el('button', { type: 'button', 'aria-pressed': String(scelti.has(g.id)), 'data-g': g.id,
+    onclick: () => { scelti.has(g.id) ? scelti.delete(g.id) : scelti.add(g.id); disegnaScelte(); [...$('dp-scelte').children].find((b) => b.dataset.g === g.id)?.focus(); } }, g.nome)));
+  $('dp-ok').textContent = gia ? (scelti.size ? 'Salva' : 'Annulla assegnazione') : 'Assegna';
+  $('dp-ok').disabled = !gia && !scelti.size;
+}
+$('dp-chiudi').onclick = () => $('d-premio').close();
+$('dp-ok').onclick = async () => {
+  const x = premioAperto, gia = G.assegnato(p, x.id);
+  if (scelti.size) p.vincite[x.id] = [...scelti]; else delete p.vincite[x.id];
+  salva();
+  $('d-premio').close();
+  disegnaPremi();
+  if (gia || !scelti.size) return;
+  S.sblocca();
+  const f = $('festa');
+  f.firstElementChild.textContent = `${x.nome}!`;
+  f.lastElementChild.textContent = p.vincite[x.id].map(nomeDi).join(', ');
+  f.hidden = false;
+  particelle.festa();
+  if (opz.effetti) S.effetti.fanfara();
+  await pausa(700);
+  if (opz.voce) S.parla(x.id);
+  await pausa(2400);
+  chiudiFesta();
+};
+function chiudiFesta() {
+  if ($('festa').hidden) return;
+  $('festa').hidden = true;
+  if (p.fase === 'gioco' && !G.premioInGioco(p)) termina();
+}
+$('festa').onclick = chiudiFesta;
+
+// ---------- fine ----------
+
+function termina() {
+  if (opz.voce) { S.sblocca(); S.parla('fine'); }
+  mostra('fine');
+  particelle.festa();
+}
+function disegnaFine() {
+  const r = G.riepilogo(p), imp = G.importi(p);
+  const resto = G.premiAttivi(p).filter((x) => !G.assegnato(p, x.id));
+  $('fine-sotto').textContent = `${p.estratti.length} numeri estratti, montepremi ${euro(G.montepremi(p))}`;
+  $('classifica').replaceChildren(
+    ...r.map((v) => el('li', {}, el('span', {}, nomeDi(v.id), el('small', {}, v.premi.join(', '))), el('b', {}, euro(v.totale)))),
+    ...(resto.length ? [el('li', {}, el('span', {}, 'Non assegnati', el('small', {}, resto.map((x) => x.nome).join(', '))), el('b', {}, euro(resto.reduce((s, x) => s + imp[x.id], 0))))] : []));
+}
+$('torna').onclick = () => mostra('gioco');
+$('nuova').onclick = () => {
+  // Restano nomi, cartelle, prezzo e premi: di solito si rigioca con gli stessi.
+  p.estratti = [];
+  p.vincite = {};
+  mostra('preparazione');
+};
+
+// ---------- menu ----------
+
+for (const k of ['voce', 'cifre', 'effetti']) {
+  $(`o-${k}`).checked = opz[k];
+  $(`o-${k}`).onchange = (e) => { opz[k] = e.target.checked; if (k === 'voce' && !opz.voce) S.zitto(); salva(); };
+}
+// Stesso comando nella preparazione e nel menu.
+const ritmi = [$('p-ritmo'), $('o-ritmo')];
+function mostraRitmo() {
+  for (const r of ritmi) {
+    r.value = opz.ritmo;
+    r.setAttribute('aria-valuetext', `${opz.ritmo} secondi`);
+    r.parentElement.querySelector('output').textContent = `${opz.ritmo} secondi`;
+  }
+}
+for (const r of ritmi) r.oninput = () => { opz.ritmo = +r.value; mostraRitmo(); salva(); };
+mostraRitmo();
+$('menu').onclick = () => {
+  if (occupato) return;
+  if (auto) metti(true);
+  const vinti = Object.values(p.vincite).some((v) => v.length);
+  $('modifica').disabled = vinti; // cambiare le cartelle cambierebbe importi già pagati
+  $('modifica').textContent = vinti ? 'Partecipanti bloccati: premi già assegnati' : 'Modifica partecipanti e premi';
+  $('d-menu').showModal();
+};
+$('dm-chiudi').onclick = () => $('d-menu').close();
+$('modifica').onclick = () => { $('d-menu').close(); mostra('preparazione'); };
+$('termina').onclick = () => { $('d-menu').close(); termina(); };
+$('schermo').hidden = !document.fullscreenEnabled;
+$('schermo').onclick = () => {
+  $('d-menu').close();
+  (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+};
+
+// Lo schermo non si spegne durante la partita, dove il dispositivo lo permette.
+let sveglia = null;
+async function tieniAcceso() {
+  try { if (p.fase === 'gioco' && !document.hidden && (!sveglia || sveglia.released)) sveglia = await navigator.wakeLock.request('screen'); } catch { /* non supportato */ }
+}
+document.addEventListener('visibilitychange', tieniAcceso);
+// Dopo una ricarica a partita iniziata, il primo tocco riattiva l'audio.
+addEventListener('pointerdown', () => { S.sblocca(); S.precarica(); }, { once: true });
+
+applicaTema(opz.tema);
+mostra(p.fase);
+
+if ('serviceWorker' in navigator && window.top === window && document.querySelector('link[rel=manifest]')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
