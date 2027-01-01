@@ -28,6 +28,14 @@ body{margin:0;background:var(--fondo);color:var(--ink);font:500 16px/1.45 Figtre
 /* Fermo, e con le animazioni ridotte, resta fuori dallo schermo. */
 .volo-corsa{position:absolute;left:0;top:11%;width:100%;transform:translateX(-40%);animation:corsa 24s linear 2s infinite}
 #sfondo .volo-slitta{width:28%;height:auto;animation:dondola 2.4s ease-in-out infinite alternate}
+/* galoppo: le zampe si raccolgono sotto la pancia e poi si distendono */
+.zampa{transform-box:fill-box;animation:dietro .34s ease-in-out infinite alternate}
+.zampa.dietro{transform-origin:100% 0}
+.zampa.davanti{transform-origin:0 0;animation-name:davanti}
+@keyframes dietro{from{transform:rotate(48deg)}to{transform:rotate(-32deg)}}
+@keyframes davanti{from{transform:rotate(-48deg)}to{transform:rotate(36deg)}}
+.galoppo{animation:salto .68s ease-in-out infinite}
+@keyframes salto{50%{transform:translateY(-4px)}}
 @keyframes corsa{0%{transform:translateX(-30%)}65%,100%{transform:translateX(105%)}}
 @keyframes dondola{from{transform:translateY(-6%) rotate(-2deg)}to{transform:translateY(8%) rotate(1deg)}}
 /* con i fuochi animati quelli disegnati si tolgono, per non averli doppi */

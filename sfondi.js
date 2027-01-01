@@ -166,12 +166,15 @@ export function disegno(id) {
 
 // Babbo Natale sulla slitta che attraversa il cielo, davanti alla luna. Sta in un livello
 // a parte, allineato al disegno, così l'animazione non ridisegna tutto lo sfondo.
-const renna = (x, y, naso) => `<g transform="translate(${x} ${y})">
-  <path d="M8 30L-2 44M16 32L14 46M38 32L46 44M44 29L58 38" stroke="#6b4226" stroke-width="4" stroke-linecap="round" fill="none"/>
+// Ogni zampa ruota dall'anca (il primo punto); "fase" sfasa il galoppo tra una renna e l'altra.
+const zampa = (tipo, d, ritardo) => `<path class="zampa ${tipo}" style="animation-delay:-${ritardo.toFixed(2)}s" d="${d}" stroke="#6b4226" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+const renna = (x, y, fase, naso) => `<g transform="translate(${x} ${y})"><g class="galoppo" style="animation-delay:-${fase}s">
+  ${zampa('dietro', 'M10 30L5 38L4 46', fase + 0.08)}${zampa('davanti', 'M39 31L43 38L44 46', fase + 0.08)}
+  ${zampa('dietro', 'M17 32L13 40L12 47', fase)}${zampa('davanti', 'M34 32L37 40L38 47', fase)}
   <ellipse cx="25" cy="26" rx="21" ry="10" fill="#9a6337"/><path d="M4 22l-7-5 9 1z" fill="#f3e3c8"/>
   <path d="M38 24L47 8l9 3-8 18z" fill="#9a6337"/><ellipse cx="55" cy="10" rx="11" ry="7" transform="rotate(18 55 10)" fill="#9a6337"/>
   <path d="M50 4Q46-8 38-10M47-4l-7 1M53 3Q54-9 62-13M54-6l7 0" stroke="#e8cf9a" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-  <circle cx="56" cy="8" r="1.6" fill="#24140a"/><circle cx="65" cy="14" r="${naso ? 4 : 2.4}" fill="${naso ? '#ff4136' : '#4a2b1c'}"/></g>`;
+  <circle cx="56" cy="8" r="1.6" fill="#24140a"/><circle cx="65" cy="14" r="${naso ? 4 : 2.4}" fill="${naso ? '#ff4136' : '#4a2b1c'}"/></g></g>`;
 
 export const volo = (id) => (id !== 'natale' ? '' : `<div class="volo-cielo" aria-hidden="true"><div class="volo-corsa"><svg class="volo-slitta" viewBox="-6 -20 366 100">
   <path d="M82 48Q150 62 190 40T262 38T318 30" stroke="#f6c945" stroke-width="2" fill="none"/>
@@ -181,7 +184,7 @@ export const volo = (id) => (id !== 'natale' ? '' : `<div class="volo-cielo" ari
   <circle cx="57" cy="16" r="9" fill="#f1c7a3"/><path d="M48 17Q49 34 60 31T67 18Q58 24 48 17Z" fill="#fff"/>
   <path d="M47 12Q52-6 68 2L64 9Q58 6 56 11Z" fill="#d8303c"/><path d="M47 11Q57 6 67 12" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="69" cy="3" r="4" fill="#fff"/><circle cx="61" cy="15" r="1.4" fill="#24140a"/>
   <path d="M2 38Q4 66 30 66H78Q94 66 94 48Q86 54 78 44H34Q24 30 2 38Z" fill="#b71f2c" stroke="#f6c945" stroke-width="3"/>
-  ${renna(130, 20)}${renna(205, 14)}${renna(282, 8, true)}</svg></div></div>`);
+  ${renna(130, 20, 0)}${renna(205, 14, 0.22)}${renna(282, 8, 0.44, true)}</svg></div></div>`);
 
 export function Particelle(canvas) {
   const cx = canvas.getContext('2d');
