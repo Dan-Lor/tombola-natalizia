@@ -26,7 +26,7 @@ let p = G.nuovaPartita();
 let opz = { tema: 'natale', voce: true, cifre: false, effetti: true, ritmo: 8 };
 try {
   const s = JSON.parse(localStorage.getItem(CHIAVE));
-  if (s?.partita?.versione === 1) p = s.partita;
+  if (s?.partita?.versione === 1) p = { ...p, ...s.partita };
   if (s?.opzioni) opz = { ...opz, ...s.opzioni };
 } catch { /* primo avvio o memoria non disponibile */ }
 function salva() {
@@ -89,8 +89,10 @@ function disegnaPartecipanti() {
 }
 
 function disegnaQuote() {
-  const imp = G.importi(p), n = G.cartelle(p);
+  const { importi: imp, taglio } = G.conti(p), n = G.cartelle(p);
   $('montepremi').replaceChildren('Montepremi', el('strong', {}, euro(G.montepremi(p))), n === 1 ? '1 cartella venduta' : `${n} cartelle vendute`);
+  $('arrotonda').value = String(p.arrotonda);
+  $('nota-taglio').textContent = n && taglio < p.arrotonda ? `Con questo montepremi arrotondo a ${euro(taglio)}.` : 'La tombola prende la differenza, così il totale torna sempre.';
   $('lista-quote').replaceChildren(...G.PREMI.map((x) => {
     const on = G.attivo(p, x.id), fisso = x.id === 'tombola';
     const passo = (d) => { if (G.cambiaQuota(p, x.id, d)) disegnaQuote(); };
@@ -139,6 +141,8 @@ $('prezzo').addEventListener('input', (e) => {
   disegnaQuote();
 });
 $('prezzo').addEventListener('blur', () => { if (!p.prezzo) p.prezzo = 100; disegnaPreparazione(); });
+$('arrotonda').append(...G.TAGLI.slice().reverse().map((t) => el('option', { value: t }, euro(t))));
+$('arrotonda').onchange = (e) => { p.arrotonda = +e.target.value; disegnaQuote(); };
 $('cartellone-gioca').onchange = (e) => { p.cartelloneGioca = e.target.checked; disegnaPartecipanti(); };
 
 $('inizia').onclick = () => {
@@ -319,8 +323,18 @@ function apriPremio(x) {
   $('d-premio').showModal();
 }
 function disegnaScelte() {
-  const x = premioAperto, gia = G.assegnato(p, x.id), tot = G.importi(p)[x.id];
-  $('dp-testo').textContent = scelti.size > 1 ? `${scelti.size} vincitori, ${euro(G.dividi(tot, scelti.size).at(-1))} a testa` : 'Chi ha vinto? Puoi scegliere più persone.';
+  const x = premioAperto, gia = G.assegnato(p, x.id);
+  const parti = G.conti({ ...p, vincite: { ...p.vincite, [x.id]: [...scelti] } }).parti[x.id] || [];
+  // Quanto si sposta tra questo premio e quello ancora in palio, per dividere in parti uguali.
+  const senza = { ...p, vincite: { ...p.vincite } };
+  delete senza.vincite[x.id];
+  const scarto = parti.length ? G.importi(senza)[x.id] - parti.reduce((a, b) => a + b, 0) : 0;
+  const altro = x.id === 'tombola' || G.assegnato(p, 'tombola') ? 'tombolino' : 'tombola';
+  const spiega = scarto > 0 ? `. ${euro(scarto)} ${altro === 'tombola' ? 'passano alla tombola' : 'passano al tombolino'}` : scarto < 0 ? `. ${euro(-scarto)} li mette ${altro === 'tombola' ? 'la tombola' : 'il tombolino'}` : '';
+  const uguali = parti.every((v) => v === parti[0]);
+  $('dp-testo').textContent = parti.length > 1
+    ? `${parti.length} vincitori: ${uguali ? `${euro(parti[0])} a testa` : [...scelti].map((id, i) => `${nomeDi(id)} ${euro(parti[i])}`).join(', ')}${spiega}`
+    : 'Chi ha vinto? Puoi scegliere più persone.';
   $('dp-scelte').replaceChildren(...G.giocatori(p).map((g) => el('button', { type: 'button', 'aria-pressed': String(scelti.has(g.id)), 'data-g': g.id,
     onclick: () => { scelti.has(g.id) ? scelti.delete(g.id) : scelti.add(g.id); disegnaScelte(); [...$('dp-scelte').children].find((b) => b.dataset.g === g.id)?.focus(); } }, g.nome)));
   $('dp-ok').textContent = gia ? (scelti.size ? 'Salva' : 'Annulla assegnazione') : 'Assegna';
