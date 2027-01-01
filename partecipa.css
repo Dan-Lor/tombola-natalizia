@@ -55,4 +55,7 @@ label.riga.riquadro{background:var(--pannello);border-radius:16px;padding:8px 20
 #vista .stretto>p{text-shadow:0 0 6px var(--fondo),0 0 3px var(--fondo),0 0 3px var(--fondo)}
 #sfondo .fermi{display:inline!important}
 #cambia-nome{justify-self:center;min-height:44px;background:var(--casella)}
-body>#crediti{max-width:900px;margin:12px auto 0;padding:0 12px calc(env(safe-area-inset-bottom,0px) + 12px);position:relative}
+/* sul telefono la firma è piccola: sono due righe sottili in fondo */
+body>#crediti{position:relative;max-width:900px;margin:4px auto 0;padding:0 8px calc(env(safe-area-inset-bottom,0px) + 8px);gap:0 4px;font-size:11px;opacity:.85}
+body>#crediti .logo{min-height:28px}
+body>#crediti img{height:22px;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 2px #fff)}
