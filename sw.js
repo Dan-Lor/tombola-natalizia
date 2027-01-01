@@ -1,11 +1,11 @@
 // Dopo la prima apertura la tombola funziona anche senza rete.
 // Cambia VERSIONE se sostituisci voci, caratteri o icone.
-const VERSIONE = 'tombola-1';
+const VERSIONE = 'tombola-2';
 const PAGINA = ['./', 'stile.css', 'app.js', 'gioco.js', 'sfondi.js', 'suoni.js', 'manifest.webmanifest'];
 const FISSI = [
   'fonts/abril.woff2', 'fonts/figtree.woff2', 'icone/icona-180.png', 'icone/icona-192.png', 'icone/icona-512.png',
   ...Array.from({ length: 91 }, (_, n) => `audio/${n}.mp3`),
-  ...['c1', 'ambo', 'terno', 'quaterna', 'quintina', 'tombola', 'tombolino', 'inizio', 'fine'].map((n) => `audio/${n}.mp3`),
+  ...['ambo', 'terno', 'quaterna', 'quintina', 'tombola', 'tombolino', 'inizio', 'fine'].map((n) => `audio/${n}.mp3`),
 ];
 
 self.addEventListener('install', (e) => {

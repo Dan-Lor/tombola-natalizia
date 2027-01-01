@@ -170,7 +170,7 @@ function disegnaPalco() {
 
 const voceNumero = (n) => {
   if (!opz.voce) return Promise.resolve();
-  return S.parla(n, ...(opz.cifre && n > 10 ? String(n).split('').map((c) => (c === '1' ? 'c1' : c)) : []));
+  return S.parla(n, ...(opz.cifre && n > 10 ? String(n).split('') : []));
 };
 
 let occupato = false;

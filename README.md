@@ -16,8 +16,8 @@ Cartellone della tombola per chi conduce: cartelle, premi, estrazione casuale co
 
 ## Cambiare la voce
 
-Sostituire i file in `audio/`: `1.mp3` ... `90.mp3`, `ambo.mp3`, `terno.mp3`, `quaterna.mp3`, `quintina.mp3`, `tombola.mp3`, `tombolino.mp3`, `inizio.mp3`, `fine.mp3`. `0.mp3` e `c1.mp3` servono solo per la ripetizione cifra per cifra. Poi aumentare `VERSIONE` in `sw.js`.
+Sostituire i file in `audio/`: `1.mp3` ... `90.mp3`, `ambo.mp3`, `terno.mp3`, `quaterna.mp3`, `quintina.mp3`, `tombola.mp3`, `tombolino.mp3`, `inizio.mp3`, `fine.mp3`. `0.mp3` serve solo per la ripetizione cifra per cifra. Poi aumentare `VERSIONE` in `sw.js`.
 
 ## Crediti
 
-Voce sintetica generata con Kokoro-82M, voce `if_sara` (Apache 2.0). Caratteri Abril Fatface e Figtree (SIL Open Font License 1.1).
+Voce generata con [elevenlabs.io](https://elevenlabs.io), piano gratuito: uso non commerciale e citazione obbligatoria. Caratteri Abril Fatface e Figtree (SIL Open Font License 1.1).
