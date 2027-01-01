@@ -22,6 +22,18 @@ body{margin:0;background:var(--fondo);color:var(--ink);font:500 16px/1.45 Figtre
 #sfondo,#particelle{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #sfondo{background:var(--fondo)}
 #sfondo svg{width:100%;height:100%;display:block}
+/* Il livello del volo ha le stesse misure e la stessa posizione del disegno (1200x800, centrato in basso). */
+#sfondo{overflow:hidden;container-type:size}
+.volo-cielo{position:absolute;left:50%;bottom:0;width:max(100cqw,150cqh);aspect-ratio:3/2;transform:translateX(-50%)}
+/* Fermo, e con le animazioni ridotte, resta fuori dallo schermo. */
+.volo-corsa{position:absolute;left:0;top:11%;width:100%;transform:translateX(-40%);animation:corsa 24s linear 2s infinite}
+#sfondo .volo-slitta{width:28%;height:auto;animation:dondola 2.4s ease-in-out infinite alternate}
+@keyframes corsa{0%{transform:translateX(-30%)}65%,100%{transform:translateX(105%)}}
+@keyframes dondola{from{transform:translateY(-6%) rotate(-2deg)}to{transform:translateY(8%) rotate(1deg)}}
+/* schermo stretto: la luna si sposta verso il centro per restare in vista */
+@media(max-aspect-ratio:3/4){#sfondo .luna{transform:translateX(-250px)}#sfondo .volo-slitta{width:23%}}
+/* il titolo resta leggibile anche quando passano la luna e la slitta */
+#preparazione header{text-shadow:0 1px 3px #000c,0 0 8px var(--fondo),0 0 14px var(--fondo)}
 main{position:relative;z-index:1;padding:var(--sopra) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 h1,h2,h3,p,ul,ol{margin:0;padding:0}
 ul,ol{list-style:none}

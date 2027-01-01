@@ -1,5 +1,5 @@
 import * as G from './gioco.js';
-import { TEMI, disegno, Particelle } from './sfondi.js';
+import { TEMI, disegno, volo, Particelle } from './sfondi.js';
 import * as S from './suoni.js';
 import { Telefoni } from './telefoni.js';
 import { $, el, euro, elenco } from './dom.js';
@@ -32,7 +32,7 @@ function applicaTema(id) {
   opz.tema = t.id;
   document.documentElement.dataset.tema = t.id;
   document.querySelector('meta[name=theme-color]').content = t.colore;
-  $('sfondo').innerHTML = disegno(t.id);
+  $('sfondo').innerHTML = disegno(t.id) + volo(t.id);
   particelle.tema(t.particelle);
   document.querySelectorAll('.temi button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === t.id));
 }
