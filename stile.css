@@ -108,6 +108,9 @@ section{background:var(--pannello);border-radius:20px;padding:20px}
   #lista-quote .importo{grid-row:2;grid-column:2;width:auto;text-align:left}
   #lista-quote .passi,#lista-quote .resto{grid-column:3}
   #lista-quote small{display:none}
+  #lista-quote.fissi li{display:flex;flex-wrap:wrap}
+  #lista-quote.fissi .nome{flex:1 1 90px}
+  #lista-quote.fissi .posto{width:52px}
 }
 .temi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}
 .temi button{padding:0;overflow:hidden;background:var(--casella);border:3px solid transparent;text-align:left}
@@ -125,9 +128,24 @@ section{background:var(--pannello);border-radius:20px;padding:20px}
 #avviso:not(:empty){background:var(--casella);border-radius:12px;padding:10px}
 @media(min-width:800px){
   #preparazione{grid-template-columns:1fr 1fr;align-items:start}
-  #preparazione header,#sez-ritmo,#sez-tema,#preparazione footer{grid-column:1/-1}
+  #preparazione header,#sez-modo,#sez-ritmo,#sez-tema,#preparazione footer{grid-column:1/-1}
   #inizia{justify-self:center;min-width:360px}
 }
+
+#modi{display:grid;gap:10px;margin-top:12px}
+#modi button{text-align:left;background:var(--casella);border:3px solid transparent;font-weight:700}
+#modi button[aria-pressed=true]{border-color:var(--oro)}
+#modi button:disabled:not([aria-pressed=true]){opacity:.4}
+#modi button:disabled[aria-pressed=true]{opacity:1}
+#modo-bloccato{color:var(--tenue);margin-top:8px}
+@media(min-width:600px){#modi{grid-auto-flow:column;grid-auto-columns:1fr}}
+#lista-quote.fissi .importo-fisso{width:132px;flex:none}
+#lista-quote.fissi .passi output{width:64px;font-weight:800;color:var(--oro)}
+#lista-quote.fissi input[type=text]{width:132px;flex:none;border-color:var(--oro);font-weight:700}
+#lista-quote .cambia{display:block;min-height:32px;padding:0;background:none;font-size:14px;font-weight:400;color:var(--tenue);text-decoration:underline;text-underline-offset:3px}
+#lista-quote .posto{width:52px;flex:none}
+#da-preparare{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;border-top:1px solid var(--bordo);padding-top:12px;margin-top:4px}
+#da-preparare strong{font:400 28px/1.2 Abril,Georgia,serif;color:var(--oro);overflow-wrap:anywhere}
 
 /* ---------- gioco ---------- */
 #gioco{min-height:100%;display:grid;gap:10px;grid-template-rows:auto auto 1fr auto;align-content:start;padding-bottom:0}
@@ -155,7 +173,7 @@ aside h2{font-size:20px;margin-bottom:8px}
 #suggerimento:not(:empty){background:var(--accento);color:var(--accento-ink);border-radius:12px;padding:8px 12px;margin-bottom:8px;font-weight:700}
 #premi{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 #premi button{width:100%;height:100%;text-align:left;background:var(--casella);display:grid;grid-template-columns:1fr auto;gap:0 8px;align-content:center;padding:8px 12px;border:2px solid transparent}
-#premi b{font-weight:800;font-variant-numeric:tabular-nums;color:var(--oro)}
+#premi b{overflow-wrap:anywhere;font-weight:800;font-variant-numeric:tabular-nums;color:var(--oro)}
 #premi small{grid-column:1/-1;overflow-wrap:anywhere}
 #premi .in-gioco{border-color:var(--oro)}
 #premi .vinto{background:none;border-color:var(--bordo)}
@@ -196,7 +214,7 @@ nav button{padding-inline:8px}
 #classifica{background:var(--pannello);border-radius:20px;padding:8px 20px;text-align:left}
 #classifica li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;font-weight:700;font-size:18px}
 #classifica li+li{border-top:1px solid var(--bordo)}
-#classifica b{flex:none;font:400 28px/1 Abril,Georgia,serif;color:var(--oro);white-space:nowrap}
+#classifica b{flex:0 1 auto;max-width:60%;text-align:right;overflow-wrap:anywhere;font:400 28px/1 Abril,Georgia,serif;color:var(--oro)}
 
 /* ---------- finestre ---------- */
 dialog{width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 2 * var(--sopra));overflow:auto;border:0;border-radius:22px;padding:22px;background:var(--fondo);color:var(--ink);box-shadow:0 0 0 1px var(--bordo),0 20px 60px #0008}

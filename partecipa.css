@@ -14,7 +14,7 @@
 .premi li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--bordo);font-weight:700}
 .premi li span{overflow-wrap:anywhere}
 .premi li small{display:inline;margin-left:6px}
-.premi b{flex:none;color:var(--oro)}
+.premi b{flex:0 1 auto;max-width:60%;text-align:right;overflow-wrap:anywhere;color:var(--oro)}
 .premi h2,section h2{margin-bottom:8px}
 label.riga.riquadro{background:var(--pannello);border-radius:16px;padding:8px 20px}
 

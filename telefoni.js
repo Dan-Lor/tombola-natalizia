@@ -40,11 +40,13 @@ export function Telefoni(ctx) {
       giro: p.giro,
       fase: chiusa ? 'chiusa' : ferma ? 'gioco' : p.fase,
       tema,
+      modo: p.modo,
+      massimo: p.massimo,
       prezzo: p.prezzo,
       montepremi: G.montepremi(p),
       inPausa: inPausa || ferma,
       estratti: q.estratti,
-      premi: G.premiAttivi(p).map((x) => ({ id: x.id, nome: x.nome, importo: importi[x.id],
+      premi: G.premiAttivi(p).map((x) => ({ id: x.id, nome: x.nome, importo: importi[x.id], oggetto: G.oggetto(p, x.id),
         vincitori: (p.vincite[x.id] || []).map((id, i) => ({ id, nome: nomeDi(id), importo: parti[x.id][i] })) })),
       inGioco: G.premioInGioco(p)?.id ?? null,
     };
@@ -164,8 +166,10 @@ export function Telefoni(ctx) {
     for (let i = 2; usato(n); i++) n = `${nome.slice(0, 19)} (${i})`;
     return n;
   }
+  // Con le cartelle gratis c'è un massimo a testa.
+  const quanteChiede = (r) => (p.modo === 'fissi' ? Math.min(r.richieste, p.massimo) : r.richieste);
   function accetta(r) {
-    p.partecipanti.push({ id: r.id, nome: nomeLibero(r.nome), cartelle: r.richieste, telefono: true, chiesto: r.chiesto });
+    p.partecipanti.push({ id: r.id, nome: nomeLibero(r.nome), cartelle: quanteChiede(r), telefono: true, chiesto: r.chiesto });
     ctx.cambiato();
     disegna();
   }
@@ -243,7 +247,7 @@ export function Telefoni(ctx) {
     const attesa = inAttesa();
     $('dt-attesa').replaceChildren(...attesa.map((r) => el('li', {},
       el('span', { class: 'chi' }, el('b', {}, r.nome),
-        el('small', {}, `${quante(r.richieste)}, ${euro(r.richieste * p.prezzo)} da incassare`),
+        el('small', {}, p.modo === 'fissi' ? quante(quanteChiede(r)) : `${quante(r.richieste)}, ${euro(r.richieste * p.prezzo)} da incassare`),
         p.partecipanti.some((g) => g.nome.toLowerCase() === r.nome.toLowerCase())
           ? el('small', {}, `C'è già: entrerà come ${nomeLibero(r.nome)}`) : null),
       el('button', { type: 'button', class: 'secondario', 'aria-label': `No a ${r.nome}`, onclick: () => rifiuta(r) }, 'No'),

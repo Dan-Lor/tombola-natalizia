@@ -13,11 +13,17 @@ export const PREMI = [
 export const CARTELLONE = 'cartellone';
 const MINIMO_TOMBOLA = 5;
 
+export const premiFissiIniziali = () => ({
+  ambo: { importo: 50 }, terno: { importo: 100 }, quaterna: { importo: 150 },
+  quintina: { importo: 200 }, tombola: { importo: 500 }, tombolino: { importo: 100 },
+});
+
 export function nuovaPartita() {
   return {
     versione: 1,
     giro: 1,
     fase: 'preparazione', // preparazione | gioco | fine
+    modo: 'quote', // quote = montepremi, fissi = premi decisi da chi conduce
     prezzo: 20,
     passo: MONETA,
     partecipanti: [], // { id, nome, cartelle }
@@ -29,6 +35,8 @@ export function nuovaPartita() {
       quintina: { attivo: true, quota: 20 },
       tombolino: { attivo: true, quota: 10 },
     },
+    fissi: premiFissiIniziali(), // premio -> { importo } oppure { oggetto }
+    massimo: 3, // cartelle a testa con i premi fissi, che sono gratis
     estratti: [], // in ordine di uscita
     vincite: {}, // premio -> [id dei partecipanti]
   };
@@ -69,7 +77,17 @@ export function giocatori(p) {
   return g;
 }
 export const cartelle = (p) => giocatori(p).reduce((s, g) => s + g.cartelle, 0);
-export const montepremi = (p) => cartelle(p) * p.prezzo;
+export function montepremi(p) {
+  if (p.modo === 'fissi') return premiAttivi(p).reduce((s, x) => s + (p.fissi[x.id].importo || 0), 0);
+  return cartelle(p) * p.prezzo;
+}
+export const oggetto = (p, id) => (p.modo === 'fissi' && p.fissi[id].oggetto) || '';
+// Importo di un premio fisso: a passi di 10 centesimi fino a 1 €, poi di 50.
+export function cambiaImporto(p, id, verso) {
+  const v = p.fissi[id].importo;
+  const passo = (verso > 0 ? v >= 100 : v > 100) ? 50 : MONETA;
+  p.fissi[id] = { importo: Math.min(10000, Math.max(MONETA, v + verso * passo)) };
+}
 
 // Tagli di arrotondamento, in centesimi: decine di centesimi, mai centesimi singoli.
 export const MONETA = 10;
@@ -79,6 +97,9 @@ export const TAGLI = [100, 50, 20, MONETA];
 // la somma è sempre il montepremi. Se il taglio è troppo grosso e la tombola
 // finirebbe sotto un altro premio, si passa al taglio più piccolo.
 export function premiBase(p) {
+  if (p.modo === 'fissi') {
+    return { importi: Object.fromEntries(premiAttivi(p).map((x) => [x.id, p.fissi[x.id].importo || 0])), taglio: MONETA };
+  }
   const tot = montepremi(p);
   const altri = premiAttivi(p).filter((x) => x.id !== 'tombola');
   const maggiore = altri.every((x) => quota(p, x.id) <= quota(p, 'tombola'));
@@ -119,7 +140,8 @@ export function conti(p) {
   fatti.forEach((id, i) => {
     const n = p.vincite[id].length;
     const prima = fatti.slice(0, i + 1);
-    const verso = ['tombola', 'tombolino'].find((x) => attivo(p, x) && !prima.includes(x));
+    // Un premio in oggetti non può ricevere né dare spiccioli.
+    const verso = ['tombola', 'tombolino'].find((x) => attivo(p, x) && !prima.includes(x) && !oggetto(p, x));
     let parte = Math.floor(importi[id] / n / MONETA) * MONETA;
     // Meno di 10 centesimi a testa: lo completa la tombola, se non perde più di metà.
     if (!parte && importi[id] && verso && MONETA * n - importi[id] <= importi[verso] / 2) parte = MONETA;
@@ -143,9 +165,10 @@ export function riepilogo(p) {
     const v = p.vincite[x.id] || [];
     if (!v.length) continue;
     v.forEach((id, i) => {
-      const r = tot.get(id) || { id, totale: 0, premi: [] };
+      const r = tot.get(id) || { id, totale: 0, premi: [], oggetti: [] };
       r.totale += parti[x.id][i];
       r.premi.push(x.nome);
+      if (oggetto(p, x.id)) r.oggetti.push(oggetto(p, x.id));
       tot.set(id, r);
     });
   }
