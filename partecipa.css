@@ -53,3 +53,4 @@ label.riga.riquadro{background:var(--pannello);border-radius:16px;padding:8px 20
 #festa-tel small{font-size:16px}
 #festa-tel button{margin-top:12px;min-width:240px}
 #vista .stretto>p{text-shadow:0 0 6px var(--fondo),0 0 3px var(--fondo),0 0 3px var(--fondo)}
+#sfondo .fermi{display:inline!important}
