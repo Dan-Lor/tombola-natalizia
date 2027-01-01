@@ -40,11 +40,13 @@ export function Telefoni(ctx) {
       giro: p.giro,
       fase: chiusa ? 'chiusa' : ferma ? 'gioco' : p.fase,
       tema,
+      modo: p.modo,
+      massimo: p.massimo,
       prezzo: p.prezzo,
       montepremi: G.montepremi(p),
       inPausa: inPausa || ferma,
       estratti: q.estratti,
-      premi: G.premiAttivi(p).map((x) => ({ id: x.id, nome: x.nome, importo: importi[x.id],
+      premi: G.premiAttivi(p).map((x) => ({ id: x.id, nome: x.nome, importo: importi[x.id], oggetto: G.oggetto(p, x.id),
         vincitori: (p.vincite[x.id] || []).map((id, i) => ({ id, nome: nomeDi(id), importo: parti[x.id][i] })) })),
       inGioco: G.premioInGioco(p)?.id ?? null,
     };
@@ -164,8 +166,10 @@ export function Telefoni(ctx) {
     for (let i = 2; usato(n); i++) n = `${nome.slice(0, 19)} (${i})`;
     return n;
   }
+  // Con le cartelle gratis c'è un massimo a testa.
+  const quanteChiede = (r) => (p.modo === 'fissi' ? Math.min(r.richieste, p.massimo) : r.richieste);
   function accetta(r) {
-    p.partecipanti.push({ id: r.id, nome: nomeLibero(r.nome), cartelle: r.richieste, telefono: true, chiesto: r.chiesto });
+    p.partecipanti.push({ id: r.id, nome: nomeLibero(r.nome), cartelle: quanteChiede(r), telefono: true, chiesto: r.chiesto });
     ctx.cambiato();
     disegna();
   }
@@ -188,17 +192,20 @@ export function Telefoni(ctx) {
     if (!tel || p.fase !== 'preparazione' || p.estratti.length) return [];
     return righe.flatMap((r) => {
       const g = p.partecipanti.find((x) => x.id === r.id && x.telefono);
-      return g && r.esito === 'accettata' && r.chieste && r.chieste !== g.cartelle ? [{ r, g, n: r.chieste }] : [];
+      if (!g || r.esito !== 'accettata' || !r.chieste) return [];
+      // Con le cartelle gratis non si va oltre il massimo, salvo quelle già date.
+      const n = p.modo === 'fissi' ? Math.min(r.chieste, Math.max(p.massimo, g.cartelle)) : r.chieste;
+      return n === g.cartelle ? [] : [{ r, g, n, chiesta: r.chieste }];
     });
   }
-  async function rispondi({ r, g, n }, si) {
+  async function rispondi({ r, g, n, chiesta }, si) {
     const { codice, segreto } = tel;
     r.chieste = null;
     if (si) { g.cartelle = n; ctx.cambiato(); }
     disegna();
     try {
       if (si) await invia(); // prima le cartelle nuove, poi la richiesta si chiude
-      await chiama('chiudi_richiesta', { codice, segreto, id: g.id, cartelle: n });
+      await chiama('chiudi_richiesta', { codice, segreto, id: g.id, cartelle: chiesta });
     } catch { /* se resta aperta, ricompare alla prossima lettura */ }
   }
 
@@ -265,7 +272,7 @@ export function Telefoni(ctx) {
     const attesa = inAttesa(), cambi = cambiCartelle();
     $('dt-attesa').replaceChildren(...attesa.map((r) => el('li', {},
       el('span', { class: 'chi' }, el('b', {}, r.nome),
-        el('small', {}, `${quante(r.richieste)}, ${euro(r.richieste * p.prezzo)} da incassare`),
+        el('small', {}, p.modo === 'fissi' ? quante(quanteChiede(r)) : `${quante(r.richieste)}, ${euro(r.richieste * p.prezzo)} da incassare`),
         p.partecipanti.some((g) => g.nome.toLowerCase() === r.nome.toLowerCase())
           ? el('small', {}, `C'è già: entrerà come ${nomeLibero(r.nome)}`) : null),
       el('button', { type: 'button', class: 'secondario', 'aria-label': `No a ${r.nome}`, onclick: () => rifiuta(r) }, 'No'),
@@ -275,7 +282,7 @@ export function Telefoni(ctx) {
       const soldi = (c.n - c.g.cartelle) * p.prezzo;
       return el('li', {},
         el('span', { class: 'chi' }, el('b', {}, c.g.nome), el('small', {}, `vuole ${quante(c.n)}, ora ne ha ${c.g.cartelle}`),
-          el('small', {}, soldi > 0 ? `${euro(soldi)} da incassare` : `${euro(-soldi)} da restituire`)),
+          p.modo === 'fissi' ? null : el('small', {}, soldi > 0 ? `${euro(soldi)} da incassare` : `${euro(-soldi)} da restituire`)),
         el('button', { type: 'button', class: 'secondario', 'aria-label': `No al cambio di ${c.g.nome}`, onclick: () => rispondi(c, false) }, 'No'),
         el('button', { type: 'button', class: 'primario', 'aria-label': `Conferma le cartelle di ${c.g.nome}`, onclick: () => rispondi(c, true) }, 'Accetta'));
     }));

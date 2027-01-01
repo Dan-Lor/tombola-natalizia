@@ -154,7 +154,9 @@ begin
   select * into p from public.partite x where x.codice = $1;
   if not found then raise exception 'partita_non_trovata'; end if;
   if $2 is null then
-    return jsonb_build_object('versione', p.versione, 'fase', p.stato ->> 'fase', 'prezzo', p.stato -> 'prezzo');
+    return jsonb_build_object('versione', p.versione, 'fase', p.stato ->> 'fase', 'prezzo', p.stato -> 'prezzo',
+      'modo', p.stato -> 'modo', 'massimo', p.stato -> 'massimo',
+      'premi', (select jsonb_agg(x - 'vincitori') from jsonb_array_elements(p.stato -> 'premi') x));
   end if;
   select * into i from public.iscrizioni x where x.id = $2 and x.codice = $1 and x.chiave = privato.impronta($3);
   if not found then raise exception 'iscrizione_non_trovata'; end if;

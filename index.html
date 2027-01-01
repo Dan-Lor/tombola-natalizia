@@ -25,9 +25,23 @@
     <p>Aggiungi chi gioca, scegli i premi e si comincia.</p>
   </header>
 
+  <section id="sez-modo">
+    <h2>Come si gioca?</h2>
+    <div id="modi" role="group" aria-label="Come si gioca"></div>
+    <p id="modo-bloccato" hidden>Si cambia solo prima del primo numero.</p>
+  </section>
+
   <section id="sez-giocatori">
     <h2>Cartelle e partecipanti</h2>
-    <div class="riga">
+    <div class="riga" id="riga-massimo" hidden>
+      <span>Cartelle a testa, al massimo<small>Sono gratis: il limite vale per i telefoni</small></span>
+      <span class="passi">
+        <button type="button" id="massimo-meno" aria-label="Massimo di cartelle: una in meno">−</button>
+        <output id="massimo"></output>
+        <button type="button" id="massimo-piu" aria-label="Massimo di cartelle: una in più">+</button>
+      </span>
+    </div>
+    <div class="riga" id="riga-prezzo">
       <label for="prezzo">Prezzo di una cartella</label>
       <span class="euro"><input id="prezzo" inputmode="decimal" autocomplete="off"> €</span>
     </div>
@@ -50,7 +64,8 @@
     <h2>Premi</h2>
     <p id="montepremi"></p>
     <ul id="lista-quote"></ul>
-    <div class="riga"><label for="arrotonda">Arrotonda i premi a<small id="nota-taglio"></small></label><select id="arrotonda"></select></div>
+    <p id="da-preparare" hidden></p>
+    <div class="riga" id="riga-arrotonda"><label for="arrotonda">Arrotonda i premi a<small id="nota-taglio"></small></label><select id="arrotonda"></select></div>
   </section>
 
   <section id="sez-ritmo">
@@ -114,6 +129,7 @@
   <p id="dp-trovati" hidden></p>
   <p id="dp-testo"></p>
   <div id="dp-scelte"></div>
+  <button id="dp-sorte" class="secondario largo" type="button" hidden>Tira a sorte</button>
   <div class="azioni">
     <button id="dp-chiudi" class="secondario">Chiudi</button>
     <button id="dp-ok" class="primario">Assegna</button>

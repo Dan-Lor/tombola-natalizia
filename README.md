@@ -20,6 +20,12 @@ Cartellone della tombola per chi conduce: cartelle, premi, estrazione casuale co
 | `librerie/` | `@supabase/supabase-js` 2.121.0 e `qrcode-generator` 2.0.4 (licenza MIT) |
 | `supabase/` | Schema del database e prova su Postgres locale |
 
+## Come si gioca
+
+In cima alla preparazione si sceglie il modo, prima del primo numero. **Montepremi**: le cartelle si pagano e i premi sono quote dell'incasso. **Premi fissi**: le cartelle sono gratis (con un massimo a testa dal telefono) e ogni premio è un importo o un oggetto scelto da chi conduce.
+
+Su un database già creato va applicato una volta `supabase/premi-fissi.sql`.
+
 ## Supabase e la pausa
 
 Il piano gratuito va in pausa dopo circa 7 giorni con poca attività. `.github/workflows/tieni-vivo.yml` scrive e legge il database quattro volte al giorno e fa un commit al mese, perché GitHub spegne le pianificazioni dopo 60 giorni senza attività. Nessuno dei due servizi garantisce il risultato: Supabase non pubblica una soglia e GitHub non precisa che il commit di un automatismo conti. Se lo script fallisce GitHub manda una email; Supabase avvisa circa una settimana prima della pausa; un progetto in pausa si riattiva entro un anno dal pannello Supabase con "Resume project".

@@ -2,7 +2,7 @@ import * as G from './gioco.js';
 import { TEMI, disegno, volo, Particelle } from './sfondi.js';
 import * as S from './suoni.js';
 import { Telefoni } from './telefoni.js';
-import { $, el, euro, elenco } from './dom.js';
+import { $, el, euro, elenco, vincita } from './dom.js';
 
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
@@ -58,7 +58,42 @@ function mostra(fase) {
   salva();
 }
 
+const MODI = [
+  { id: 'quote', nome: 'Montepremi', nota: 'Chi gioca paga le cartelle, i premi dipendono da quante se ne vendono' },
+  { id: 'fissi', nome: 'Premi fissi', nota: 'Cartelle gratis, i premi li decidi tu' },
+];
+function scegliModo(id) {
+  if (p.estratti.length || p.modo === id) return;
+  p.modo = id;
+  if (id === 'fissi') for (const g of p.partecipanti) if (g.telefono) g.cartelle = Math.min(g.cartelle, p.massimo);
+  disegnaPreparazione();
+  $(`modo-${id}`).focus();
+}
+$('modi').append(...MODI.map((m) => el('button', { type: 'button', id: `modo-${m.id}`, onclick: () => scegliModo(m.id) }, m.nome, el('small', {}, m.nota))));
+
+function disegnaModo() {
+  const fissi = p.modo === 'fissi';
+  for (const m of MODI) {
+    $(`modo-${m.id}`).setAttribute('aria-pressed', String(p.modo === m.id));
+    $(`modo-${m.id}`).disabled = p.estratti.length > 0;
+  }
+  $('modo-bloccato').hidden = !p.estratti.length;
+  $('riga-prezzo').hidden = $('riga-arrotonda').hidden = $('montepremi').hidden = fissi;
+  $('riga-massimo').hidden = $('da-preparare').hidden = !fissi;
+  $('massimo').textContent = p.massimo;
+  $('massimo-meno').disabled = p.massimo <= 1;
+  $('massimo-piu').disabled = p.massimo >= 12;
+}
+function cambiaMassimo(d) {
+  p.massimo = Math.min(12, Math.max(1, p.massimo + d));
+  disegnaModo();
+  salva();
+}
+$('massimo-meno').onclick = () => cambiaMassimo(-1);
+$('massimo-piu').onclick = () => cambiaMassimo(1);
+
 function disegnaPreparazione() {
+  disegnaModo();
   $('prezzo').value = (p.prezzo / 100).toLocaleString('it-IT', { minimumFractionDigits: 2 });
   $('cartellone-gioca').checked = p.cartelloneGioca;
   $('inizia').textContent = p.estratti.length ? 'Riprendi la tombola' : 'Inizia la tombola';
@@ -90,7 +125,49 @@ function disegnaPartecipanti() {
   disegnaQuote();
 }
 
+// Premi fissi: ogni premio è un importo oppure un oggetto scritto a mano.
+const oggettiInPalio = () => G.premiAttivi(p).map((x) => G.oggetto(p, x.id)).filter(Boolean);
+function disegnaDaPreparare() {
+  $('da-preparare').replaceChildren('Da preparare', el('strong', {}, vincita(G.montepremi(p), oggettiInPalio())));
+}
+function aOggetto(id) {
+  p.fissi[id] = { oggetto: id === 'tombola' ? 'Panettone' : 'Torrone', prima: p.fissi[id].importo };
+  disegnaQuote();
+  $(`oggetto-${id}`).select();
+}
+function aSoldi(id) {
+  p.fissi[id] = { importo: p.fissi[id].prima || G.premiFissiIniziali()[id].importo };
+  disegnaQuote();
+}
+function rigaFissa(x) {
+  const on = G.attivo(p, x.id), f = p.fissi[x.id], cosa = f.oggetto !== undefined;
+  const interr = x.id === 'tombola' ? el('span', { class: 'posto' })
+    : el('input', { type: 'checkbox', role: 'switch', id: `premio-${x.id}`, 'aria-label': `Premio ${x.nome}`,
+      onchange: (e) => { p.premi[x.id].attivo = e.target.checked; disegnaQuote(); $(`premio-${x.id}`).focus(); } });
+  interr.checked = on;
+  const passo = (d) => { G.cambiaImporto(p, x.id, d); disegnaQuote(); };
+  return el('li', { class: on ? '' : 'spento' }, interr,
+    el('span', { class: 'nome' }, x.nome, on ? el('button', { type: 'button', class: 'cambia', 'aria-label': `${x.nome}: ${cosa ? 'torna ai soldi' : 'metti un oggetto'}`,
+      onclick: () => (cosa ? aSoldi(x.id) : aOggetto(x.id)) }, cosa ? 'Torna ai soldi' : 'Metti un oggetto') : null),
+    !on ? el('span', { class: 'importo' }, 'Spento')
+      : cosa ? el('input', { type: 'text', id: `oggetto-${x.id}`, maxlength: 24, autocomplete: 'off', enterkeyhint: 'done', value: f.oggetto, 'aria-label': `Oggetto per ${x.nome}`,
+        oninput: (e) => { f.oggetto = e.target.value.trim(); disegnaDaPreparare(); salva(); },
+        onchange: () => { if (!f.oggetto) aSoldi(x.id); },
+        onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } })
+      : el('span', { class: 'passi importo-fisso' },
+        el('button', { type: 'button', 'aria-label': `Abbassa il premio ${x.nome}`, disabled: f.importo <= G.MONETA, onclick: () => passo(-1) }, '−'),
+        el('output', {}, euro(f.importo)),
+        el('button', { type: 'button', 'aria-label': `Alza il premio ${x.nome}`, onclick: () => passo(1) }, '+')));
+}
+
 function disegnaQuote() {
+  $('lista-quote').classList.toggle('fissi', p.modo === 'fissi');
+  if (p.modo === 'fissi') {
+    $('lista-quote').replaceChildren(...G.PREMI.map(rigaFissa));
+    disegnaDaPreparare();
+    salva();
+    return;
+  }
   const { importi: imp, taglio } = G.conti(p), n = G.cartelle(p);
   $('montepremi').replaceChildren('Montepremi', el('strong', {}, euro(G.montepremi(p))), n === 1 ? '1 cartella venduta' : `${n} cartelle vendute`);
   $('arrotonda').value = String(p.passo);
@@ -323,6 +400,7 @@ $('auto').onclick = () => {
 // ---------- premi ----------
 
 const nomeDi = (id) => G.giocatori(p).find((g) => g.id === id)?.nome ?? 'Partecipante tolto';
+const valore = (id, imp = G.importi(p)) => G.oggetto(p, id) || euro(imp[id]);
 
 function disegnaPremi() {
   const imp = G.importi(p), ora = G.premioInGioco(p);
@@ -330,7 +408,7 @@ function disegnaPremi() {
   $('premi').replaceChildren(...G.premiAttivi(p).map((x) => {
     const v = p.vincite[x.id] || [];
     return el('li', {}, el('button', { class: v.length ? 'vinto' : x === ora ? 'in-gioco' : '', onclick: () => apriPremio(x) },
-      el('span', {}, x.nome), el('b', {}, euro(imp[x.id])),
+      el('span', {}, x.nome), el('b', {}, valore(x.id, imp)),
       el('small', {}, v.length ? v.map(nomeDi).join(', ') : x === ora ? 'Tocca per assegnare' : x.nota)));
   }));
   controllaCartellone();
@@ -363,7 +441,7 @@ function controllaCartellone() {
   $('suggerimento').textContent = p.cartelloneGioca && ora && G.cartelloneHa(p, ora.id) ? `Il cartellone ha fatto ${ora.nome.toLowerCase()}!` : '';
 }
 
-let scelti = new Set(), premioAperto = null;
+let scelti = new Set(), premioAperto = null, sorteggio = '';
 function apriPremio(x) {
   if (occupato) return;
   if (auto) metti(true);
@@ -385,7 +463,8 @@ function apriPremio(x) {
   $('dp-trovati').hidden = !trovato;
   $('dp-trovati').textContent = trovato
     ? `${trovato.testo}${carta ? ` Ha fatto ${x.nome.toLowerCase()} anche qualcuno con la cartella di carta? Aggiungilo qui.` : ''}` : '';
-  $('dp-titolo').textContent = `${x.nome}, ${euro(G.importi(p)[x.id])}`;
+  $('dp-titolo').textContent = `${x.nome}, ${valore(x.id)}`;
+  sorteggio = '';
   disegnaScelte();
   $('d-premio').showModal();
 }
@@ -399,14 +478,24 @@ function disegnaScelte() {
   const altro = x.id === 'tombola' || G.assegnato(p, 'tombola') ? 'tombolino' : 'tombola';
   const spiega = scarto > 0 ? `. ${euro(scarto)} ${altro === 'tombola' ? 'passano alla tombola' : 'passano al tombolino'}` : scarto < 0 ? `. ${euro(-scarto)} li mette ${altro === 'tombola' ? 'la tombola' : 'il tombolino'}` : '';
   const uguali = parti.every((v) => v === parti[0]);
-  $('dp-testo').textContent = parti.length > 1
+  const cosa = G.oggetto(p, x.id), inTanti = !!cosa && scelti.size > 1;
+  $('dp-sorte').hidden = !inTanti;
+  $('dp-testo').textContent = inTanti ? `${scelti.size} vincitori per ${cosa}: si tira a sorte o lo dividete voi?`
+    : sorteggio || (parti.length > 1
     ? `${parti.length} vincitori: ${uguali ? `${euro(parti[0])} a testa` : [...scelti].map((id, i) => `${nomeDi(id)} ${euro(parti[i])}`).join(', ')}${spiega}`
-    : $('dp-trovati').hidden ? 'Chi ha vinto? Puoi scegliere più persone.' : '';
+    : $('dp-trovati').hidden ? 'Chi ha vinto? Puoi scegliere più persone.' : '');
   $('dp-scelte').replaceChildren(...G.giocatori(p).map((g) => el('button', { type: 'button', 'aria-pressed': String(scelti.has(g.id)), 'data-g': g.id,
-    onclick: () => { scelti.has(g.id) ? scelti.delete(g.id) : scelti.add(g.id); disegnaScelte(); [...$('dp-scelte').children].find((b) => b.dataset.g === g.id)?.focus(); } }, g.nome)));
-  $('dp-ok').textContent = gia ? (scelti.size ? 'Salva' : 'Annulla assegnazione') : 'Assegna';
+    onclick: () => { sorteggio = ''; scelti.has(g.id) ? scelti.delete(g.id) : scelti.add(g.id); disegnaScelte(); [...$('dp-scelte').children].find((b) => b.dataset.g === g.id)?.focus(); } }, g.nome)));
+  $('dp-ok').textContent = inTanti ? 'Dividetelo voi' : gia ? (scelti.size ? 'Salva' : 'Annulla assegnazione') : 'Assegna';
   $('dp-ok').disabled = !gia && !scelti.size;
 }
+$('dp-sorte').onclick = () => {
+  const tra = [...scelti], chi = tra[G.casuale(tra.length)];
+  scelti = new Set([chi]);
+  sorteggio = `Sorteggio tra ${elenco(tra.map(nomeDi))}: vince ${nomeDi(chi)}.`;
+  disegnaScelte();
+  $('dp-ok').focus();
+};
 $('dp-chiudi').onclick = () => $('d-premio').close();
 $('dp-ok').onclick = async () => {
   const x = premioAperto, gia = G.assegnato(p, x.id);
@@ -446,10 +535,13 @@ function termina() {
 function disegnaFine() {
   const r = G.riepilogo(p), imp = G.importi(p);
   const resto = G.premiAttivi(p).filter((x) => !G.assegnato(p, x.id));
-  $('fine-sotto').textContent = `${p.estratti.length} numeri estratti, montepremi ${euro(G.montepremi(p))}`;
+  const inOggetti = (premi) => premi.map((x) => G.oggetto(p, x.id)).filter(Boolean);
+  const totale = vincita(G.montepremi(p), inOggetti(G.premiAttivi(p)));
+  $('fine-sotto').textContent = `${p.estratti.length} numeri estratti, ${p.modo === 'fissi' ? 'in palio' : 'montepremi'} ${totale}`;
   $('classifica').replaceChildren(
-    ...r.map((v) => el('li', {}, el('span', {}, nomeDi(v.id), el('small', {}, v.premi.join(', '))), el('b', {}, euro(v.totale)))),
-    ...(resto.length ? [el('li', {}, el('span', {}, 'Non assegnati', el('small', {}, resto.map((x) => x.nome).join(', '))), el('b', {}, euro(resto.reduce((s, x) => s + imp[x.id], 0))))] : []));
+    ...r.map((v) => el('li', {}, el('span', {}, nomeDi(v.id), el('small', {}, v.premi.join(', '))), el('b', {}, vincita(v.totale, v.oggetti)))),
+    ...(resto.length ? [el('li', {}, el('span', {}, 'Non assegnati', el('small', {}, resto.map((x) => x.nome).join(', '))),
+      el('b', {}, vincita(resto.reduce((s, x) => s + imp[x.id], 0), inOggetti(resto))))] : []));
 }
 $('torna').onclick = () => mostra('gioco');
 $('nuova').onclick = () => {
