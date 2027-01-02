@@ -126,34 +126,22 @@ section{background:var(--pannello);border-radius:20px;padding:20px}
 /* il logo è blu scuro: un alone chiaro lo stacca dallo sfondo */
 #crediti .logo{display:flex;align-items:center;min-height:44px}
 #crediti img{display:block;width:auto;height:44px;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px #fff)}
-#inizia{position:relative;min-height:58px;font-size:20px;border-radius:16px;box-shadow:0 6px 0 var(--oro-scuro),0 0 16px #f3b62a80;
-  border:3px solid transparent;color:#3a2200;animation:corre 2.4s linear infinite;
-  background:linear-gradient(180deg,#ffe9a3,#f3b62a 60%,#d99a12) padding-box,
+#inizia{position:relative;min-height:58px;font-size:20px;border-radius:16px;box-shadow:0 6px 0 var(--oro-scuro),0 0 5px 2px #fff6d0b0,0 0 22px #f3b62aa0;
+  border:3px solid transparent;color:#3a2200;animation:corre 2.4s linear infinite,passata 3.2s ease-in-out infinite;
+  background:linear-gradient(105deg,#fff0 20%,#fff6 38%,#fff 50%,#fff6 62%,#fff0 80%) -150% 0/60% 100% no-repeat padding-box,
+    linear-gradient(180deg,#fff3c4,#ffe391 48%,#f1b325 52%,#ffd25a) padding-box,
     conic-gradient(from var(--giro),#a8730a 0 60%,#ffd75e 75%,#fff 84%,#ffd75e 90%,#a8730a) border-box}
 /* la luce che corre lungo un bordo dorato */
 @property --giro{syntax:'<angle>';inherits:false;initial-value:0deg}
 @keyframes corre{to{--giro:360deg}}
-/* il bagliore: nucleo, raggi sottili e alone, che ogni tanto si accende in un punto del bordo */
-#inizia::after{content:'';position:absolute;width:120px;height:120px;margin:-60px;left:82%;top:0;pointer-events:none;
-  opacity:0;mix-blend-mode:screen;animation:bagliore 9s ease-in-out infinite;
-  background:
-    radial-gradient(circle,#fff 0 2px,#fff8dcd0 5px,#ffd75e55 11px,transparent 22px),
-    radial-gradient(60px 1.5px,#fff,#ffe9a3aa 40%,transparent),
-    radial-gradient(1.5px 38px,#fff,#ffe9a3aa 40%,transparent),
-    conic-gradient(from 45deg,#0000 0 88deg,#fff9 90deg,#0000 92deg 178deg,#fff9 180deg,#0000 182deg 268deg,#fff9 270deg,#0000 272deg 358deg,#fff9);
-  -webkit-mask:radial-gradient(closest-side,#000 25%,transparent);mask:radial-gradient(closest-side,#000 25%,transparent)}
-/* tre punti diversi per giro; si sposta solo mentre è spento */
-@keyframes bagliore{
-  0%{opacity:0;left:82%;top:0;transform:scale(.2) rotate(0)}
-  6%{opacity:1;transform:scale(1) rotate(20deg)}
-  13%,32%{opacity:0;left:82%;top:0;transform:scale(.3) rotate(45deg)}
-  33%{opacity:0;left:14%;top:100%;transform:scale(.2) rotate(0)}
-  39%{opacity:1;transform:scale(.85) rotate(-20deg)}
-  46%,65%{opacity:0;left:14%;top:100%;transform:scale(.3) rotate(-45deg)}
-  66%{opacity:0;left:30%;top:0;transform:scale(.2) rotate(0)}
-  72%{opacity:1;transform:scale(.7) rotate(20deg)}
-  79%,100%{opacity:0;left:30%;top:0;transform:scale(.3) rotate(45deg)}}
-@media(prefers-reduced-motion:reduce){#inizia{animation:none}#inizia::after{display:none}}
+/* stelline che si accendono e si spengono intorno alle estremità, in due gruppi alternati */
+#inizia::before,#inizia::after{--stella:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24'%3E%3Ccircle r='5' fill='%23fff6c8' opacity='.35'/%3E%3Cpath d='M0-11Q1-1 11 0Q1 1 0 11Q-1 1-11 0Q-1-1 0-11Z' fill='white'/%3E%3C/svg%3E");content:'';position:absolute;inset:-18px;pointer-events:none;animation:brilla 1.6s ease-in-out infinite}
+#inizia::before{background:var(--stella) 0% 12%/22px 22px no-repeat,var(--stella) 3% 82%/14px 14px no-repeat,var(--stella) 97% 0%/12px 12px no-repeat,var(--stella) 100% 66%/20px 20px no-repeat,var(--stella) 30% 0%/9px 9px no-repeat,var(--stella) 70% 100%/10px 10px no-repeat}
+#inizia::after{background:var(--stella) 2% 46%/12px 12px no-repeat,var(--stella) 7% 0%/16px 16px no-repeat,var(--stella) 6% 100%/18px 18px no-repeat,var(--stella) 99% 24%/15px 15px no-repeat,var(--stella) 94% 98%/11px 11px no-repeat,var(--stella) 62% 1%/11px 11px no-repeat;animation-delay:-.8s}
+@keyframes brilla{0%,100%{opacity:0;transform:scale(.98)}50%{opacity:1;transform:scale(1.015)}}
+/* ogni tanto un lampo di luce attraversa il pulsante */
+@keyframes passata{0%,55%{background-position:-150% 0,0 0,0 0}85%,100%{background-position:250% 0,0 0,0 0}}
+@media(prefers-reduced-motion:reduce){#inizia{animation:none}#inizia::before,#inizia::after{display:none}}
 #avviso:not(:empty){background:var(--casella);border-radius:12px;padding:10px}
 @media(min-width:800px){
   #preparazione{grid-template-columns:1fr 1fr;align-items:start}
