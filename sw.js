@@ -1,6 +1,6 @@
 // Dopo la prima apertura la tombola funziona anche senza rete.
 // Cambia VERSIONE se sostituisci voci, caratteri o icone.
-const VERSIONE = 'tombola-18';
+const VERSIONE = 'tombola-19';
 const PAGINA = ['./', 'stile.css', 'app.js', 'gioco.js', 'sfondi.js', 'suoni.js', 'manifest.webmanifest',
   'dom.js', 'telefoni.js', 'rete.js', 'rete-config.js', 'librerie/supabase.js', 'librerie/qrcode.mjs'];
 const FISSI = [

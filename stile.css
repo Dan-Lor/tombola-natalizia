@@ -124,7 +124,34 @@ section{background:var(--pannello);border-radius:20px;padding:20px}
 /* il logo è blu scuro: un alone chiaro lo stacca dallo sfondo */
 #crediti .logo{display:flex;align-items:center;min-height:44px}
 #crediti img{display:block;width:auto;height:44px;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px #fff)}
-#inizia{min-height:58px;font-size:20px;border-radius:16px;box-shadow:0 6px 0 var(--oro-scuro)}
+#inizia{position:relative;min-height:58px;font-size:20px;border-radius:16px;box-shadow:0 6px 0 var(--oro-scuro),0 0 16px #f3b62a80;
+  border:3px solid transparent;color:#3a2200;animation:corre 2.4s linear infinite;
+  background:linear-gradient(180deg,#ffe9a3,#f3b62a 60%,#d99a12) padding-box,
+    conic-gradient(from var(--giro),#a8730a 0 60%,#ffd75e 75%,#fff 84%,#ffd75e 90%,#a8730a) border-box}
+/* la luce che corre lungo un bordo dorato */
+@property --giro{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes corre{to{--giro:360deg}}
+/* il bagliore: nucleo, raggi sottili e alone, che ogni tanto si accende in un punto del bordo */
+#inizia::after{content:'';position:absolute;width:120px;height:120px;margin:-60px;left:82%;top:0;pointer-events:none;
+  opacity:0;mix-blend-mode:screen;animation:bagliore 9s ease-in-out infinite;
+  background:
+    radial-gradient(circle,#fff 0 2px,#fff8dcd0 5px,#ffd75e55 11px,transparent 22px),
+    radial-gradient(60px 1.5px,#fff,#ffe9a3aa 40%,transparent),
+    radial-gradient(1.5px 38px,#fff,#ffe9a3aa 40%,transparent),
+    conic-gradient(from 45deg,#0000 0 88deg,#fff9 90deg,#0000 92deg 178deg,#fff9 180deg,#0000 182deg 268deg,#fff9 270deg,#0000 272deg 358deg,#fff9);
+  -webkit-mask:radial-gradient(closest-side,#000 25%,transparent);mask:radial-gradient(closest-side,#000 25%,transparent)}
+/* tre punti diversi per giro; si sposta solo mentre è spento */
+@keyframes bagliore{
+  0%{opacity:0;left:82%;top:0;transform:scale(.2) rotate(0)}
+  6%{opacity:1;transform:scale(1) rotate(20deg)}
+  13%,32%{opacity:0;left:82%;top:0;transform:scale(.3) rotate(45deg)}
+  33%{opacity:0;left:14%;top:100%;transform:scale(.2) rotate(0)}
+  39%{opacity:1;transform:scale(.85) rotate(-20deg)}
+  46%,65%{opacity:0;left:14%;top:100%;transform:scale(.3) rotate(-45deg)}
+  66%{opacity:0;left:30%;top:0;transform:scale(.2) rotate(0)}
+  72%{opacity:1;transform:scale(.7) rotate(20deg)}
+  79%,100%{opacity:0;left:30%;top:0;transform:scale(.3) rotate(45deg)}}
+@media(prefers-reduced-motion:reduce){#inizia{animation:none}#inizia::after{display:none}}
 #avviso:not(:empty){background:var(--casella);border-radius:12px;padding:10px}
 @media(min-width:800px){
   #preparazione{grid-template-columns:1fr 1fr;align-items:start}
